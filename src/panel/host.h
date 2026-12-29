@@ -4,10 +4,12 @@
 
 #include <atomic>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 namespace dx {
     class UObject;
@@ -17,6 +19,11 @@ namespace panel {
     enum class Tab : int32_t {
         Hidden = -1,
         Hud = 0,
+        Inventory,
+        Augmentations,
+        Health,
+        Skills,
+        Data,
         Count,
     };
 
@@ -27,11 +34,19 @@ namespace panel {
         // Called on the game thread with a section name and its JSON.
         using Sink = std::function<void(std::string_view section, const std::string& json)>;
 
+        // Called on the game thread with a texture the panel asked for. No pixels when it
+        // cannot be shown.
+        using TextureSink = std::function<void(const std::string& path, uint32_t width, uint32_t height, const std::vector<uint8_t>& rgba)>;
+
         static constexpr double HudInterval = 0.1;
+        static constexpr double TabInterval = 0.2;
+        // Decoding is spread over frames, so opening a tab full of icons does not stall one.
+        static constexpr int TexturesPerFrame = 2;
         // A tap answered later than this would surprise the player more than one that is lost.
         static constexpr double MaxCommandAge = 1.0;
 
         void setSink(Sink newSink) { sink = std::move(newSink); }
+        void setTextureSink(TextureSink newSink) { textureSink = std::move(newSink); }
 
         // Any thread.
         void showTab(Tab tab);
@@ -45,15 +60,21 @@ namespace panel {
 
     private:
         void runCommands(dx::UObject* player, double now);
+        // Requests that only read. They work while actions are refused.
+        bool answer(dx::UObject* player, const Command& command);
+        void sendTextures();
         void publish(std::string_view section, const std::string& json);
 
         Sink sink;
+        TextureSink textureSink;
+        std::deque<std::string> wantedTextures;
         CommandQueue commands;
         std::atomic<Tab> visibleTab { Tab::Hidden };
         // Set when a panel appears, so that it gets every section even if nothing changed.
         std::atomic<bool> resend { false };
         uint32_t currentEpoch = 1;
         double nextHud = 0;
+        double nextTab = 0;
         std::unordered_map<std::string, std::string> sent;
     };
 

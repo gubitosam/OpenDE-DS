@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <vector>
 
 #ifdef __ANDROID__
 #include <jni.h>
@@ -32,6 +33,7 @@ namespace panel {
 #ifdef __ANDROID__
         jclass bridgeClass = nullptr;
         jmethodID sectionMethod = nullptr;
+        jmethodID textureMethod = nullptr;
 
         jbyteArray byteArray(JNIEnv* env, std::string_view bytes)
         {
@@ -61,6 +63,24 @@ namespace panel {
             env->DeleteLocalRef(payload);
             env->DeleteLocalRef(name);
         }
+
+        void sendTextureToJava(const std::string& path, uint32_t width, uint32_t height, const std::vector<uint8_t>& rgba)
+        {
+            JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+            if (!env || !bridgeClass) {
+                return;
+            }
+            jbyteArray name = byteArray(env, path);
+            jbyteArray pixels = byteArray(env, { static_cast<const char*>(static_cast<const void*>(rgba.data())), rgba.size() });
+            if (name && pixels) {
+                env->CallStaticVoidMethod(bridgeClass, textureMethod, name, static_cast<jint>(width), static_cast<jint>(height), pixels);
+            }
+            if (env->ExceptionCheck()) {
+                env->ExceptionClear();
+            }
+            env->DeleteLocalRef(pixels);
+            env->DeleteLocalRef(name);
+        }
 #endif
     }
 
@@ -74,7 +94,8 @@ namespace panel {
         jclass local = env->FindClass("com/opende/deusex/panel/PanelBridge");
         if (local) {
             sectionMethod = env->GetStaticMethodID(local, "onSection", "(Ljava/lang/String;[B)V");
-            if (sectionMethod) {
+            textureMethod = sectionMethod ? env->GetStaticMethodID(local, "onTexture", "([BII[B)V") : nullptr;
+            if (textureMethod) {
                 bridgeClass = static_cast<jclass>(env->NewGlobalRef(local));
             }
             env->DeleteLocalRef(local);
@@ -87,6 +108,7 @@ namespace panel {
             return;
         }
         host().setSink(sendToJava);
+        host().setTextureSink(sendTextureToJava);
 #endif
     }
 
@@ -115,6 +137,9 @@ namespace panel {
 #ifndef __ANDROID__
             host().setSink([](std::string_view section, const std::string& json) {
                 lastSections()[std::string(section)] = json;
+            });
+            host().setTextureSink([](const std::string& path, uint32_t width, uint32_t height, const std::vector<uint8_t>& rgba) {
+                std::printf("panel texture %s %ux%u %zu bytes\n", path.c_str(), width, height, rgba.size());
             });
 #endif
             host().showTab(static_cast<Tab>(std::atoi(line.substr(verb.size()).c_str())));

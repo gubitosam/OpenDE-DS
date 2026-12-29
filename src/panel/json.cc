@@ -121,9 +121,15 @@ namespace panel {
     {
         separate();
         out += '"';
-        for (char c : toUtf8(gameText)) {
+        std::string utf8 = toUtf8(gameText);
+        for (size_t i = 0; i < utf8.size(); i++) {
+            char c = utf8[i];
             unsigned char byte = static_cast<unsigned char>(c);
-            if (c == '"' || c == '\\') {
+            if (c == '|' && i + 1 < utf8.size() && utf8[i + 1] == 'n') {
+                // The game's own line break.
+                out += "\\n";
+                i++;
+            } else if (c == '"' || c == '\\') {
                 out += '\\';
                 out += c;
             } else if (c == '\n') {

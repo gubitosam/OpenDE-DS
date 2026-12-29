@@ -9,6 +9,7 @@
 #include "panel/command_queue.h"
 #include "panel/host.h"
 #include "panel/json.h"
+#include "panel/lookup.h"
 #include "panel/player_state.h"
 #include "panel/script_access.h"
 #include "panel/snapshot.h"
@@ -83,6 +84,40 @@ namespace {
         bool shows(const std::string& section, const std::string& text)
         {
             return sections[section].find(text) != std::string::npos;
+        }
+
+        // The item of a class the player carries, given to them if need be.
+        dx::UObject* carried(const std::string& className)
+        {
+            dx::Name name(className);
+            if (!panel::lookup::itemOfClass(player, name)) {
+                INFO(className);
+                REQUIRE(panel::debugGive(player, "DeusEx." + className));
+            }
+            dx::UObject* item = panel::lookup::itemOfClass(player, name);
+            REQUIRE(item != nullptr);
+            return item;
+        }
+
+        void act(const std::string& verb, dx::UObject* target, const std::string& rest = "")
+        {
+            command(verb + " " + std::to_string(target->handle) + rest);
+            run(2);
+        }
+
+        int32_t& integer(dx::UObject* object, const char* name)
+        {
+            return *const_cast<int32_t*>(panel::script::find<int32_t>(object, name));
+        }
+
+        float& real(dx::UObject* object, const char* name)
+        {
+            return *const_cast<float*>(panel::script::find<float>(object, name));
+        }
+
+        dx::UObject* inHand()
+        {
+            return panel::script::actor(player, "inHand");
         }
 
         dx::UObject* beltItem(int32_t slot)
@@ -247,4 +282,211 @@ TEST_CASE("panel belt tap equips the item in that slot", "[data][panel]")
         CHECK(panel::script::actor(game.player, "inHandPending") != item);
         *const_cast<int32_t*>(panel::script::find<int32_t>(game.player, "Health")) = 100;
     }
+}
+
+TEST_CASE("panel equips, holsters, uses and drops inventory items", "[data][panel]")
+{
+    Playground game;
+    game.host.showTab(panel::Tab::Inventory);
+    dx::UObject* pistol = game.carried("WeaponPistol");
+    dx::UObject* kit = game.carried("MedKit");
+    game.run(10);
+    CHECK(game.shows("inventory", "\"name\":\"Pistol\""));
+    CHECK(game.shows("inventory", "\"columns\":5,\"rows\":6"));
+
+    game.act("equip", pistol);
+    game.run(60);
+    CHECK(game.inHand() == pistol);
+    game.act("equip", pistol);
+    game.run(60);
+    CHECK(game.inHand() == nullptr);
+
+    game.integer(game.player, "HealthTorso") = 50;
+    game.act("use", kit);
+    game.run(30);
+    CHECK(panel::script::integer(game.player, "HealthTorso") > 50);
+    CHECK(panel::lookup::itemOfClass(game.player, "MedKit") == nullptr);
+    game.act("use", pistol);
+    CHECK(game.inHand() == nullptr);
+
+    game.act("drop", pistol);
+    game.run(5);
+    CHECK(panel::lookup::itemOfClass(game.player, "WeaponPistol") == nullptr);
+    CHECK_FALSE(game.shows("inventory", "\"name\":\"Pistol\""));
+    CHECK(game.beltItem(1) != pistol);
+    // It is on the ground now, so its number no longer names anything.
+    game.act("equip", pistol);
+    game.run(30);
+    CHECK(game.inHand() != pistol);
+
+    dx::UObject* keyRing = panel::script::actor(game.player, "KeyRing");
+    REQUIRE(keyRing != nullptr);
+    game.act("drop", keyRing);
+    CHECK(panel::lookup::itemOfClass(game.player, "NanoKeyRing") == keyRing);
+}
+
+TEST_CASE("panel assigns belt slots but never the key ring's", "[data][panel]")
+{
+    Playground game;
+    dx::UObject* pistol = game.carried("WeaponPistol");
+    dx::UObject* keyRing = game.beltItem(0);
+    game.act("assign", pistol, " 7");
+    CHECK(game.beltItem(7) == pistol);
+    CHECK(game.beltItem(1) != pistol);
+    game.act("assign", pistol, " 0");
+    CHECK(game.beltItem(0) == keyRing);
+    CHECK(game.beltItem(7) == pistol);
+    game.act("unassign", pistol);
+    CHECK(game.beltItem(7) == nullptr);
+}
+
+TEST_CASE("panel fits a weapon mod only where the game allows it", "[data][panel]")
+{
+    Playground game;
+    dx::UObject* pistol = game.carried("WeaponPistol");
+    dx::UObject* mod = game.carried("WeaponModSilencer");
+    dx::UObject* rifle = game.carried("WeaponRifle");
+    dx::vm::Call allowed(mod, "CanUpgradeWeapon");
+    REQUIRE(panel::script::result<uint32_t>(allowed.obj(rifle)) != 0);
+    dx::UObject* baton = game.carried("WeaponBaton");
+    game.act("mod", mod, " " + std::to_string(baton->handle));
+    CHECK(panel::lookup::itemOfClass(game.player, "WeaponModSilencer") == mod);
+    game.act("mod", mod, " " + std::to_string(rifle->handle));
+    CHECK(panel::script::flag(rifle, "bHasSilencer"));
+    CHECK(panel::lookup::itemOfClass(game.player, "WeaponModSilencer") == nullptr);
+    CHECK_FALSE(panel::script::flag(pistol, "bHasSilencer"));
+}
+
+TEST_CASE("panel heals one body part through the original health screen", "[data][panel]")
+{
+    Playground game;
+    game.carried("MedKit");
+    game.host.showTab(panel::Tab::Health);
+    game.run(10);
+    CHECK(game.shows("health", "\"medkits\":1"));
+    // Nothing is damaged, so nothing is spent.
+    game.command("heal 1");
+    game.command("heal -1");
+    game.run(2);
+    CHECK(panel::lookup::itemOfClass(game.player, "MedKit") != nullptr);
+
+    game.integer(game.player, "HealthArmLeft") = 20;
+    game.integer(game.player, "HealthLegLeft") = 20;
+    game.command("heal 3");
+    game.run(10);
+    CHECK(panel::script::integer(game.player, "HealthArmLeft") == 50);
+    CHECK(panel::script::integer(game.player, "HealthLegLeft") == 20);
+    CHECK(panel::lookup::itemOfClass(game.player, "MedKit") == nullptr);
+    CHECK(panel::currentBlock(game.player) == panel::Block::None);
+    // No kit left.
+    game.command("heal 5");
+    game.run(2);
+    CHECK(panel::script::integer(game.player, "HealthLegLeft") == 20);
+
+    game.carried("MedKit");
+    game.command("heal -1");
+    game.run(2);
+    int32_t healed = panel::script::integer(game.player, "HealthArmLeft") + panel::script::integer(game.player, "HealthLegLeft") - 70;
+    CHECK(healed == 30);
+    CHECK_FALSE(game.world->paused);
+}
+
+TEST_CASE("panel skill upgrades cost points and stop when they run out", "[data][panel]")
+{
+    Playground game;
+    game.host.showTab(panel::Tab::Skills);
+    dx::UObject* skill = panel::script::object(panel::script::actor(game.player, "SkillSystem"), "FirstSkill");
+    REQUIRE(skill != nullptr);
+    int32_t cost = panel::script::callInteger(skill, "GetCost");
+    int32_t level = panel::script::integer(skill, "CurrentLevel");
+    REQUIRE(cost > 0);
+    game.integer(game.player, "SkillPointsAvail") = cost - 1;
+    game.act("skillup", skill);
+    CHECK(panel::script::integer(skill, "CurrentLevel") == level);
+    game.integer(game.player, "SkillPointsAvail") = cost + 5;
+    game.act("skillup", skill);
+    CHECK(panel::script::integer(skill, "CurrentLevel") == level + 1);
+    CHECK(panel::script::integer(game.player, "SkillPointsAvail") == 5);
+}
+
+TEST_CASE("panel augmentation taps follow the game's energy rules", "[data][panel]")
+{
+    Playground game;
+    game.host.showTab(panel::Tab::Augmentations);
+    game.run(10);
+    dx::UObject* first = panel::script::object(panel::script::actor(game.player, "AugmentationSystem"), "FirstAug");
+    dx::UObject* light = panel::lookup::walk(first, "next", [](dx::UObject* aug) { return aug->isA(dx::Name("AugLight")); });
+    dx::UObject* infolink = panel::lookup::walk(first, "next", [](dx::UObject* aug) { return aug->isA(dx::Name("AugDatalink")); });
+    REQUIRE(light != nullptr);
+    REQUIRE(infolink != nullptr);
+    REQUIRE(panel::script::flag(light, "bHasIt"));
+
+    game.act("aug", light);
+    CHECK(panel::script::flag(light, "bIsActive"));
+    game.run(60);
+    CHECK(panel::script::real(game.player, "Energy") < 100.0f);
+    game.act("aug", light);
+    CHECK_FALSE(panel::script::flag(light, "bIsActive"));
+    bool before = panel::script::flag(infolink, "bIsActive");
+    game.act("aug", infolink);
+    CHECK(panel::script::flag(infolink, "bIsActive") == before);
+
+    game.real(game.player, "Energy") = 0;
+    game.act("aug", light);
+    CHECK_FALSE(panel::script::flag(light, "bIsActive"));
+
+    game.carried("BioelectricCell");
+    game.command("cell");
+    game.run(10);
+    CHECK(panel::script::real(game.player, "Energy") > 0.0f);
+    CHECK(panel::lookup::itemOfClass(game.player, "BioelectricCell") == nullptr);
+}
+
+TEST_CASE("panel details come from the item's own description", "[data][panel]")
+{
+    Playground game;
+    dx::UObject* pistol = game.carried("WeaponPistol");
+    game.act("info", pistol);
+    INFO(game.sections["info"]);
+    CHECK(game.shows("info", "\"id\":" + std::to_string(pistol->handle)));
+    CHECK(game.shows("info", "\"label\":\"Ammo loaded:\""));
+    CHECK(game.shows("info", "{\"text\":\"Pistol\"}"));
+    dx::UObject* skill = panel::script::object(panel::script::actor(game.player, "SkillSystem"), "FirstSkill");
+    game.act("info", skill);
+    CHECK(game.shows("info", "Weapons: Heavy"));
+    CHECK(panel::currentBlock(game.player) == panel::Block::None);
+}
+
+TEST_CASE("panel textures arrive once per request, with no pixels for unknown ones", "[data][panel]")
+{
+    Playground game;
+    std::map<std::string, size_t> textures;
+    game.host.setTextureSink([&textures](const std::string& path, uint32_t width, uint32_t height, const std::vector<uint8_t>& rgba) {
+        textures[path] = rgba.size();
+        CHECK(rgba.size() == static_cast<size_t>(width) * height * 4);
+    });
+    game.command("tex DeusExUI.Icons.BeltIconPistol");
+    game.command("tex DeusExUI.Icons.NoSuchIcon");
+    game.run(3);
+    CHECK(textures["DeusExUI.Icons.BeltIconPistol"] > 0);
+    REQUIRE(textures.count("DeusExUI.Icons.NoSuchIcon") == 1);
+    CHECK(textures["DeusExUI.Icons.NoSuchIcon"] == 0);
+}
+
+TEST_CASE("panel data tab lists goals and notes", "[data][panel]")
+{
+    Playground game;
+    game.host.showTab(panel::Tab::Data);
+    dx::vm::Call note(game.player, "AddNote");
+    note.s("Code: 0451|nin the \x93shed\x94").b(false).b(false).run();
+    dx::vm::Call goal(game.player, "AddGoal");
+    goal.n("TestGoal").b(true);
+    dx::UObject* made = panel::script::result<dx::UObject*>(goal);
+    REQUIRE(made != nullptr);
+    dx::vm::Call(made, "SetText").s("Find Paul").run();
+    game.run(10);
+    INFO(game.sections["data"]);
+    CHECK(game.shows("data", "Code: 0451\\nin the \u201cshed\u201d"));
+    CHECK(game.shows("data", "{\"text\":\"Find Paul\",\"primary\":true,\"completed\":false}"));
+    CHECK(game.shows("hud", "Find Paul"));
 }
