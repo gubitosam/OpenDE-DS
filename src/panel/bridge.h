@@ -15,6 +15,7 @@ namespace panel {
     //   show <tab>      pretend a panel is showing that tab
     //   hide
     //   dump            print the last snapshot of every section
+    //   save <folder>   also write every section and texture to files there (desktop)
     //   give <class>    put a new item in the player's inventory, such as "give DeusEx.MedKit"
     //   <verb> <args>   queue a command as if it had been tapped
     void debugCommand(dx::UObject* player, const std::string& line);

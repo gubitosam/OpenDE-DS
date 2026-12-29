@@ -59,6 +59,12 @@ public final class PanelBridge {
         MAIN.post(PanelBridge::deliver);
     }
 
+    /** Called from native code on the game thread. */
+    @SuppressWarnings("unused")
+    public static void onTexture(byte[] path, int width, int height, byte[] rgba) {
+        Textures.receive(new String(path, StandardCharsets.UTF_8), width, height, rgba);
+    }
+
     private static void deliver() {
         Map<String, byte[]> batch;
         synchronized (PENDING) {
@@ -74,6 +80,7 @@ public final class PanelBridge {
                 JSONObject data = new JSONObject(text.substring(space + 1));
                 if (entry.getKey().equals("loading")) {
                     LATEST.clear();
+                    Textures.forgetRequests();
                     if (listener != null) {
                         listener.onLoading();
                     }
@@ -107,15 +114,16 @@ public final class PanelBridge {
     }
 
     /** Queues a command such as "belt 3". The game drops it if the map has changed since. */
-    static void send(String command) {
+    static boolean send(String command) {
         try {
-            nativeCommand((epoch + " " + command).getBytes(StandardCharsets.UTF_8));
+            return nativeCommand((epoch + " " + command).getBytes(StandardCharsets.UTF_8));
         } catch (UnsatisfiedLinkError e) {
             Log.w(TAG, "native library not loaded yet");
+            return false;
         }
     }
 
     private static native void nativeShowTab(int tab);
 
-    private static native void nativeCommand(byte[] line);
+    private static native boolean nativeCommand(byte[] line);
 }

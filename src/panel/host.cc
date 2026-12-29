@@ -1,11 +1,32 @@
 #include "panel/host.h"
 
+#include "core/objects.h"
+#include "engine/resources.h"
 #include "panel/actions.h"
-#include "panel/json.h"
 #include "panel/player_state.h"
 #include "panel/snapshot.h"
 
+#include <algorithm>
+#include <chrono>
+#include <exception>
+
 namespace panel {
+    namespace {
+        struct TabSection {
+            Tab tab;
+            const char* section;
+            std::string (*build)(dx::UObject* player);
+        };
+
+        constexpr TabSection TabSections[] = {
+            { Tab::Inventory, "inventory", snapshot::inventory },
+            { Tab::Augmentations, "augs", snapshot::augmentations },
+            { Tab::Health, "health", snapshot::health },
+            { Tab::Skills, "skills", snapshot::skills },
+            { Tab::Data, "data", snapshot::data },
+        };
+    }
+
     void Host::showTab(Tab tab)
     {
         if (tab < Tab::Hidden || tab >= Tab::Count) {
@@ -20,9 +41,20 @@ namespace panel {
         if (visibleTab == Tab::Hidden) {
             return;
         }
+        auto start = std::chrono::steady_clock::now();
+        update(pawn, now);
+        double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+        cost.frames++;
+        cost.totalMs += ms;
+        cost.worstMs = std::max(cost.worstMs, ms);
+    }
+
+    void Host::update(dx::UObject* pawn, double now)
+    {
         if (resend.exchange(false)) {
             sent.clear();
             nextHud = 0;
+            nextTab = 0;
         }
         dx::UObject* player = deusExPlayer(pawn);
         runCommands(player, now);
@@ -30,12 +62,76 @@ namespace panel {
             nextHud = now + HudInterval;
             publish("hud", snapshot::hud(player));
         }
+        if (player && now >= nextTab) {
+            nextTab = now + TabInterval;
+            Tab tab = visibleTab;
+            for (const TabSection& section : TabSections) {
+                if (section.tab == tab) {
+                    publish(section.section, section.build(player));
+                }
+            }
+        }
+        sendTextures();
+    }
+
+    bool Host::answer(dx::UObject* player, const Command& command)
+    {
+        if (command.verb == "info") {
+            std::string text = player ? snapshot::details(player, command.arg(0)) : std::string();
+            if (!text.empty()) {
+                sent.erase("info");
+                publish("info", text);
+            }
+            return true;
+        }
+        if (command.verb == "icon" || command.verb == "image") {
+            wantedTextures.push_back({ command.text, command.verb == "icon" });
+            return true;
+        }
+        return false;
+    }
+
+    void Host::sendTextures()
+    {
+        for (int i = 0; i < TexturesPerFrame && !wantedTextures.empty(); i++) {
+            auto [path, icon] = std::move(wantedTextures.front());
+            wantedTextures.pop_front();
+            uint32_t width = 0;
+            uint32_t height = 0;
+            std::vector<uint8_t> pixels;
+            auto* texture = dx::cast<dx::UTexture>(dx::objects::loadObject(path, dx::objects::findClass("Engine.Texture")));
+            if (texture && texture->decodable()) {
+                try {
+                    pixels = texture->rgba(0);
+                    const auto& indices = texture->mips[0].data;
+                    if (icon && texture->palette() && indices.size() * 4 == pixels.size()) {
+                        for (size_t p = 0; p < indices.size(); p++) {
+                            if (indices[p] == 0) {
+                                pixels[p * 4 + 3] = 0;
+                            }
+                        }
+                    }
+                    width = texture->mips[0].width;
+                    height = texture->mips[0].height;
+                } catch (const std::exception&) {
+                    // Answered with no pixels, so the panel does not ask again.
+                    pixels.clear();
+                }
+            }
+            if (textureSink) {
+                textureSink(path, width, height, pixels);
+            }
+        }
     }
 
     void Host::runCommands(dx::UObject* player, double now)
     {
         for (const Command& command : commands.drain()) {
-            if (command.epoch != currentEpoch || now - command.time > MaxCommandAge) {
+            if (command.epoch != currentEpoch) {
+                continue;
+            }
+            // Questions are answered however slow the frame was. Only an action can come too late.
+            if (answer(player, command) || now - command.time > MaxCommandAge) {
                 continue;
             }
             // Checked for each command, because the one before may have opened a menu.
@@ -44,6 +140,7 @@ namespace panel {
             }
             if (actions::perform(player, command)) {
                 nextHud = 0;
+                nextTab = 0;
             }
         }
     }
@@ -52,8 +149,10 @@ namespace panel {
     {
         currentEpoch++;
         commands.clear();
+        wantedTextures.clear();
         sent.clear();
         nextHud = 0;
+        nextTab = 0;
         if (visibleTab != Tab::Hidden) {
             publish("loading", "{}");
             sent.clear();
