@@ -76,7 +76,7 @@ Requests for pictures and details are only checked for their epoch. They change 
 | Tab | Tap | Hold |
 | --- | --- | --- |
 | HUD | Belt slot: equip | |
-| Inventory | Equip or use, by the same rule as the original's buttons | Details, drop, belt slot, ammunition, weapon mods |
+| Inventory | Equip or use, by the same rule as the original's buttons | Details, drop, belt slot, ammunition, weapon mods. Dragging moves an item in the grid or onto a belt slot |
 | Augs | Switch on or off | Description, upgrade |
 | Health | Heal one part, or all | |
 | Skills | Details, upgrade | |
@@ -103,6 +103,7 @@ The panel is dressed in the original's own interface art. None of it is in the a
 
 The Setup tab keeps its settings in the app's own preferences, not in the game's.
 
+- **Moving items.** A finger that moves takes the item with it, also after holding has opened its details. The `move` command calls `SetInvSlots`, `IsEmptyItemSlot` and `PlaceItemInSlot`, as the original's inventory screen does when a drag ends: the item's own cells count as free, items never swap, and one that does not fit goes back. The green and red under the finger come from the last snapshot, and the game decides again on the drop. If it has not confirmed the move within 700 ms, the panel shows the item at its old place. Belt slots 1 to 9 appear beside the grid during a drag.
 - **Hidden HUD parts.** The belt, health, ammunition and active items can be hidden on the game screen. The panel calls the same `SetVisibility` that the original's HUD options use, in every frame, because the original shows its HUD again after menus. The player's saved options are not touched. When the panel sleeps, goes dark or disappears, `UpdateSettings` brings everything back, so the player is never left without either.
 - **Air and worn gear.** The original draws the breath meter inside the health display and shows armour and goggles among the active items. The panel shows both, so hiding those parts loses nothing. The damage direction marks have no counterpart on the panel and always stay.
 - **Brightness** is a black layer over the panel, because Android does not reliably dim a second display for one window.
