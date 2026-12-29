@@ -1,6 +1,9 @@
 package com.opende.deusex.panel;
 
 import android.content.Context;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -34,7 +37,8 @@ final class MenuBoard extends LinearLayout {
     MenuBoard(Context context) {
         super(context);
         setOrientation(VERTICAL);
-        setBackgroundColor(Ui.BACKGROUND);
+        setBackground(new LayerDrawable(new Drawable[] {new ColorDrawable(Ui.BACKGROUND), Ui.frame(Frame.Kind.PANEL)}));
+        setPadding(Ui.px(28), Ui.px(26), Ui.px(28), Ui.px(26));
         // Nothing below may be tapped through the gaps.
         setClickable(true);
         setVisibility(GONE);
@@ -147,13 +151,13 @@ final class MenuBoard extends LinearLayout {
     private static String title(String kind) {
         switch (kind) {
             case "choices":
-                return "YOUR ANSWER";
+                return "Your answer";
             case "keypad":
-                return "KEYPAD";
+                return "Keypad";
             case "security":
-                return "SECURITY (camera pictures are on the game screen)";
+                return "Security. Cameras are on the game screen.";
             default:
-                return "COMPUTER";
+                return "Computer";
         }
     }
 
@@ -232,15 +236,17 @@ final class MenuBoard extends LinearLayout {
             case "page":
                 return page(id);
             case "bar": {
-                MeterView bar = new MeterView(getContext(), "", Ui.ENERGY);
+                MeterView bar = new MeterView(getContext(), "");
                 updates.put(id, now -> bar.show(Math.round(now.optDouble("value") * 100), 100));
                 return bar;
             }
             default: {
-                TextView text = Ui.text(getContext(), 24, Ui.TEXT);
+                GameText text = Ui.text(getContext(), 3, Ui.TEXT);
                 updates.put(id, now -> text.setText(kind.equals("keypad") ? now.optString("text").replace('*', '\u25cf').replace('~', '\u25cb') : now.optString("text")));
                 if (kind.equals("keypad")) {
-                    text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Ui.f(48));
+                    text.setFont(Fonts.TITLE, 5);
+                    text.setBackground(Ui.frame(Frame.Kind.BOX));
+                    text.setPadding(0, Ui.px(12), 0, Ui.px(12));
                     text.setGravity(Gravity.CENTER);
                 }
                 return text;
@@ -249,15 +255,18 @@ final class MenuBoard extends LinearLayout {
     }
 
     private View button(long id, String kind) {
-        TextView button = Ui.button(getContext(), "", () -> PanelBridge.send("press " + id));
+        GameText button = Ui.button(getContext(), "", () -> PanelBridge.send("press " + id));
         boolean choice = kind.equals("choices");
+        Frame.Kind frame = kind.equals("keypad") ? Frame.Kind.KEY : Frame.Kind.BUTTON;
         if (choice) {
             button.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
             button.setMinHeight(Ui.px(120));
         }
-        if (choice || kind.equals("keypad")) {
-            button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Ui.f(choice ? 32 : 56));
+        if (kind.equals("keypad")) {
+            button.setFont(Fonts.HUGE, 3);
+            button.setPadding(0, 0, 0, 0);
         }
+        button.setBackground(Ui.frame(frame));
         updates.put(id, now -> {
             String text = now.optString("text");
             // The original marks every choice with a tilde.
@@ -265,16 +274,16 @@ final class MenuBoard extends LinearLayout {
             boolean focused = now.optBoolean("focused");
             if (focused != (button.getTag() != null)) {
                 button.setTag(focused ? "focused" : null);
-                button.setBackground(Ui.pressable(Ui.SURFACE_HIGH, focused ? Ui.ACCENT : Ui.LINE, 10));
+                button.setBackground(new Frame(frame, focused));
             }
-            button.setTextColor(now.optBoolean("on") ? Ui.ACCENT : Ui.TEXT);
+            button.setTextColor(now.optBoolean("on") ? Ui.GOOD : Ui.BUTTON_TEXT);
             Ui.enable(button, now.optBoolean("enabled"));
         });
         return button;
     }
 
     private View edit(long id) {
-        TextView edit = Ui.text(getContext(), 28, Ui.TEXT);
+        TextView edit = Ui.text(getContext(), 3, Ui.HEADER);
         edit.setSingleLine();
         edit.setGravity(Gravity.CENTER_VERTICAL);
         edit.setMinHeight(Ui.px(72));
@@ -283,18 +292,17 @@ final class MenuBoard extends LinearLayout {
             boolean editable = now.optBoolean("editable");
             boolean focused = editable && id == focusedEdit;
             edit.setText(now.optString("text") + (focused ? "_" : ""));
-            edit.setBackground(Ui.box(editable ? Ui.SURFACE_HIGH : Ui.SURFACE, focused ? Ui.ACCENT : Ui.LINE, 10));
+            edit.setBackground(Ui.outline(focused ? Ui.HEADER : editable ? Ui.LINE : Ui.mix(0.3f)));
             edit.setOnClickListener(editable ? v -> PanelBridge.send("focus " + id) : null);
         });
         return edit;
     }
 
     private View page(long id) {
-        TextView text = Ui.text(getContext(), 26, Ui.TEXT);
-        text.setLineSpacing(0, 1.15f);
+        TextView text = Ui.text(getContext(), 3, Ui.TEXT);
         text.setPadding(Ui.px(16), Ui.px(12), Ui.px(16), Ui.px(12));
         ScrollView scroll = new ScrollView(getContext());
-        scroll.setBackground(Ui.box(Ui.SURFACE, Ui.LINE, 10));
+        scroll.setBackground(Ui.frame(Frame.Kind.BOX));
         scroll.addView(text);
         updates.put(id, now -> {
             String words = now.optString("text");
@@ -310,7 +318,7 @@ final class MenuBoard extends LinearLayout {
         LinearLayout rows = new LinearLayout(getContext());
         rows.setOrientation(VERTICAL);
         ScrollView scroll = new ScrollView(getContext());
-        scroll.setBackground(Ui.box(Ui.SURFACE, Ui.LINE, 10));
+        scroll.setBackground(Ui.frame(Frame.Kind.BOX));
         scroll.addView(rows);
         String[] shown = new String[1];
         updates.put(id, now -> {
@@ -324,9 +332,10 @@ final class MenuBoard extends LinearLayout {
             for (int i = 0; list != null && i < list.length(); i++) {
                 JSONObject row = list.optJSONObject(i);
                 boolean selected = row.optBoolean("selected");
-                TextView line = Ui.button(getContext(), row.optString("text"), () -> PanelBridge.send("row " + listId + " " + row.optInt("row")));
+                GameText line = Ui.button(getContext(), row.optString("text"), () -> PanelBridge.send("row " + listId + " " + row.optInt("row")));
                 line.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
-                line.setBackground(Ui.pressable(selected ? Ui.SURFACE_HIGH : Ui.SURFACE, selected ? Ui.ACCENT : 0, 6));
+                line.setFont(Fonts.SMALL, 3);
+                Ui.light(line, selected);
                 rows.addView(line, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
             }
         });

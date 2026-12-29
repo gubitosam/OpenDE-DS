@@ -2,6 +2,7 @@ package com.opende.deusex.panel;
 
 import android.content.Context;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -18,25 +19,32 @@ final class InventoryTab extends LinearLayout implements Tab {
 
     InventoryTab(Context context, DetailSheet sheet) {
         super(context);
+        FrameLayout window = new FrameLayout(context);
+        window.setBackground(Ui.frame(Frame.Kind.PANEL));
+        window.setPadding(Ui.px(28), Ui.px(26), Ui.px(28), Ui.px(26));
         grid = new GridView(context, sheet);
-        addView(grid, new LayoutParams(Ui.px(700), LayoutParams.MATCH_PARENT));
+        window.addView(grid);
+        addView(window, new LayoutParams(Ui.px(762), LayoutParams.MATCH_PARENT));
+
         LinearLayout side = new LinearLayout(context);
         side.setOrientation(VERTICAL);
-        credits = Ui.text(context, 30, Ui.TEXT);
+        side.setBackground(Ui.frame(Frame.Kind.PANEL));
+        side.setPadding(Ui.px(30), Ui.px(30), Ui.px(30), Ui.px(30));
+        credits = Ui.heading(context, "");
         side.addView(credits);
-        TextView title = Ui.heading(context, "AMMUNITION");
-        title.setPadding(0, Ui.px(28), 0, Ui.px(12));
+        TextView title = Ui.heading(context, "Ammunition");
+        title.setPadding(0, Ui.px(24), 0, Ui.px(12));
         side.addView(title);
         ammo = new LinearLayout(context);
         ammo.setOrientation(VERTICAL);
         ScrollView scroll = new ScrollView(context);
         scroll.addView(ammo);
         side.addView(scroll, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
-        TextView hint = Ui.text(context, 22, Ui.TEXT_DIM);
-        hint.setText("Tap to equip or use. Hold for details, belt and drop.");
+        TextView hint = Ui.text(context, 2, Ui.TEXT_DIM);
+        hint.setText("Tap to equip or use.\nHold for details, belt and drop.");
         side.addView(hint);
         LayoutParams params = new LayoutParams(0, LayoutParams.MATCH_PARENT, 1);
-        params.leftMargin = Ui.px(28);
+        params.leftMargin = Ui.px(8);
         addView(side, params);
     }
 
@@ -53,7 +61,7 @@ final class InventoryTab extends LinearLayout implements Tab {
     @Override
     public void show(JSONObject data) {
         grid.show(data);
-        credits.setText("Credits: " + data.optInt("credits"));
+        credits.setText("Credits  " + data.optInt("credits"));
         JSONArray list = data.optJSONArray("ammo");
         String state = String.valueOf(list);
         if (state.equals(shownAmmo)) {
@@ -68,7 +76,7 @@ final class InventoryTab extends LinearLayout implements Tab {
             IconView icon = new IconView(getContext());
             icon.show(type.optString("icon"), 42, 37);
             row.addView(icon, new LayoutParams(Ui.px(84), Ui.px(74)));
-            TextView text = Ui.text(getContext(), 24, Ui.TEXT);
+            TextView text = Ui.text(getContext(), 2, Ui.TEXT);
             text.setText(type.optString("name") + "\n" + type.optInt("count") + " / " + type.optInt("max"));
             text.setPadding(Ui.px(16), 0, 0, 0);
             row.addView(text);

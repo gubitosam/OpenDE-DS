@@ -65,6 +65,12 @@ public final class PanelBridge {
         Textures.receive(new String(path, StandardCharsets.UTF_8), width, height, rgba);
     }
 
+    /** Called from native code on the game thread. No bytes means there is no such font. */
+    @SuppressWarnings("unused")
+    public static void onFont(byte[] path, byte[] file) {
+        Fonts.receive(new String(path, StandardCharsets.UTF_8), file);
+    }
+
     private static void deliver() {
         Map<String, byte[]> batch;
         synchronized (PENDING) {
@@ -76,16 +82,22 @@ public final class PanelBridge {
             String text = new String(entry.getValue(), StandardCharsets.UTF_8);
             int space = text.indexOf(' ');
             try {
-                epoch = Long.parseLong(text.substring(0, space));
+                long newEpoch = Long.parseLong(text.substring(0, space));
+                if (newEpoch != epoch) {
+                    epoch = newEpoch;
+                    // Requests made for the last map are lost, also if the panel slept while it changed.
+                    Textures.forgetRequests();
+                    Fonts.forgetRequests();
+                }
                 JSONObject data = new JSONObject(text.substring(space + 1));
                 if (entry.getKey().equals("loading")) {
                     LATEST.clear();
-                    Textures.forgetRequests();
                     if (listener != null) {
                         listener.onLoading();
                     }
                 } else {
                     LATEST.put(entry.getKey(), data);
+                    Fonts.askAgain();
                     if (listener != null) {
                         listener.onSection(entry.getKey(), data);
                     }
@@ -94,6 +106,11 @@ public final class PanelBridge {
                 Log.e(TAG, "cannot show section " + entry.getKey(), e);
             }
         }
+    }
+
+    /** False until the game has sent something. Commands before that would be dropped. */
+    static boolean connected() {
+        return epoch != 0;
     }
 
     static void setListener(Listener newListener) {

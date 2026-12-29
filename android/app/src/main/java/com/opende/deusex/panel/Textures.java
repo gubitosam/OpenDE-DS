@@ -17,6 +17,7 @@ import java.util.Set;
 final class Textures {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final Map<String, Bitmap> READY = new HashMap<>();
+    private static final Map<String, Bitmap> GLOWING = new HashMap<>();
     private static final Set<String> MISSING = new HashSet<>();
     private static final Map<String, List<View>> WAITING = new HashMap<>();
 
@@ -33,6 +34,30 @@ final class Textures {
         return get("image", path, view);
     }
 
+    /** For lines of light on black, which the original adds to what is behind them: the darker, the more see-through. */
+    static Bitmap glow(String path, View view) {
+        Bitmap ready = GLOWING.get(path);
+        Bitmap plain = ready == null ? icon(path, view) : null;
+        if (plain != null) {
+            int width = plain.getWidth();
+            int height = plain.getHeight();
+            int[] pixels = new int[width * height];
+            plain.getPixels(pixels, 0, width, 0, 0, width, height);
+            for (int i = 0; i < pixels.length; i++) {
+                int color = pixels[i];
+                int red = (color >> 16) & 255;
+                int green = (color >> 8) & 255;
+                int blue = color & 255;
+                int most = Math.max(red, Math.max(green, blue));
+                pixels[i] = most == 0 || color >>> 24 == 0 ? 0
+                        : most << 24 | red * 255 / most << 16 | green * 255 / most << 8 | blue * 255 / most;
+            }
+            ready = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888);
+            GLOWING.put(path, ready);
+        }
+        return ready;
+    }
+
     private static Bitmap get(String verb, String path, View view) {
         if (path == null || path.isEmpty() || path.equals("null") || MISSING.contains(path)) {
             return null;
@@ -44,13 +69,15 @@ final class Textures {
         List<View> views = WAITING.get(path);
         if (views == null) {
             if (!PanelBridge.send(verb + " " + path)) {
-                view.postInvalidateDelayed(200);
+                if (view != null) {
+                    view.postInvalidateDelayed(200);
+                }
                 return null;
             }
             views = new ArrayList<>();
             WAITING.put(path, views);
         }
-        if (!views.contains(view)) {
+        if (view != null && !views.contains(view)) {
             views.add(view);
         }
         return null;

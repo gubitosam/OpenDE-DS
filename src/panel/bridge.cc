@@ -42,6 +42,7 @@ namespace panel {
         jclass bridgeClass = nullptr;
         jmethodID sectionMethod = nullptr;
         jmethodID textureMethod = nullptr;
+        jmethodID fontMethod = nullptr;
 
         jbyteArray byteArray(JNIEnv* env, std::string_view bytes)
         {
@@ -89,6 +90,24 @@ namespace panel {
             env->DeleteLocalRef(pixels);
             env->DeleteLocalRef(name);
         }
+
+        void sendFontToJava(const std::string& path, const std::vector<uint8_t>& file)
+        {
+            JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+            if (!env || !bridgeClass) {
+                return;
+            }
+            jbyteArray name = byteArray(env, path);
+            jbyteArray bytes = byteArray(env, { static_cast<const char*>(static_cast<const void*>(file.data())), file.size() });
+            if (name && bytes) {
+                env->CallStaticVoidMethod(bridgeClass, fontMethod, name, bytes);
+            }
+            if (env->ExceptionCheck()) {
+                env->ExceptionClear();
+            }
+            env->DeleteLocalRef(bytes);
+            env->DeleteLocalRef(name);
+        }
 #endif
     }
 
@@ -103,7 +122,8 @@ namespace panel {
         if (local) {
             sectionMethod = env->GetStaticMethodID(local, "onSection", "(Ljava/lang/String;[B)V");
             textureMethod = sectionMethod ? env->GetStaticMethodID(local, "onTexture", "([BII[B)V") : nullptr;
-            if (textureMethod) {
+            fontMethod = textureMethod ? env->GetStaticMethodID(local, "onFont", "([B[B)V") : nullptr;
+            if (fontMethod) {
                 bridgeClass = static_cast<jclass>(env->NewGlobalRef(local));
             }
             env->DeleteLocalRef(local);
@@ -117,6 +137,7 @@ namespace panel {
         }
         host().setSink(sendToJava);
         host().setTextureSink(sendTextureToJava);
+        host().setFontSink(sendFontToJava);
 #endif
     }
 
@@ -154,6 +175,12 @@ namespace panel {
                 if (!saveFolder().empty()) {
                     std::string name = saveFolder() + "/" + path + "." + std::to_string(width) + "x" + std::to_string(height) + ".rgba";
                     std::ofstream(name, std::ios::binary).write(static_cast<const char*>(static_cast<const void*>(rgba.data())), static_cast<std::streamsize>(rgba.size()));
+                }
+            });
+            host().setFontSink([](const std::string& path, const std::vector<uint8_t>& file) {
+                std::printf("panel font %s %zu bytes\n", path.c_str(), file.size());
+                if (!saveFolder().empty()) {
+                    std::ofstream(saveFolder() + "/" + path + ".ttf", std::ios::binary).write(static_cast<const char*>(static_cast<const void*>(file.data())), static_cast<std::streamsize>(file.size()));
                 }
             });
 #endif

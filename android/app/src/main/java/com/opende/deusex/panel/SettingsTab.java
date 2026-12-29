@@ -29,9 +29,12 @@ final class SettingsTab extends ScrollView implements Tab {
         this.changed = changed;
         list = new LinearLayout(context);
         list.setOrientation(LinearLayout.VERTICAL);
+        list.setBackground(Ui.frame(Frame.Kind.PANEL));
+        list.setPadding(Ui.px(32), Ui.px(24), Ui.px(32), Ui.px(24));
+        setFillViewport(true);
         addView(list);
 
-        heading("HIDE ON THE GAME SCREEN");
+        heading("Hide on the game screen");
         note("Only while this panel is on. The game's own HUD options stay as they are.");
         LinearLayout first = line();
         hudToggle(first, "Item belt", Settings.HUD_BELT);
@@ -40,7 +43,7 @@ final class SettingsTab extends ScrollView implements Tab {
         hudToggle(second, "Ammunition", Settings.HUD_AMMO);
         hudToggle(second, "Active augs and gear", Settings.HUD_ACTIVE_ITEMS);
 
-        heading("MOVE TO THIS PANEL");
+        heading("Move to this panel");
         note("Off means the original menu on the game screen. Deus Ex has no loot menu, so items picked up are only announced.");
         LinearLayout talk = line();
         menuToggle(talk, "Conversation choices", Settings.MENU_CHOICES);
@@ -53,7 +56,7 @@ final class SettingsTab extends ScrollView implements Tab {
         add(presets, Ui.button(context, "All on", () -> setMenus(Settings.MENU_ALL)));
         add(presets, Ui.button(context, "All off", () -> setMenus(0)));
 
-        heading("PANEL BRIGHTNESS");
+        heading("Panel brightness");
         LinearLayout levels = line();
         TextView[] buttons = new TextView[LEVELS.length];
         for (int i = 0; i < LEVELS.length; i++) {
@@ -67,7 +70,7 @@ final class SettingsTab extends ScrollView implements Tab {
         }
         markLevel(buttons);
 
-        heading("DARK PANEL");
+        heading("Dark panel");
         note("Turns the panel black until you touch it. Hidden parts of the HUD come back meanwhile.");
         add(line(), Ui.button(context, "Go dark", blank));
     }
@@ -79,8 +82,15 @@ final class SettingsTab extends ScrollView implements Tab {
     }
 
     private static void mark(TextView button, boolean on) {
-        button.setBackground(Ui.pressable(on ? Ui.SURFACE_HIGH : Ui.SURFACE, on ? Ui.ACCENT : Ui.LINE, 10));
-        button.setTextColor(on ? Ui.ACCENT : Ui.TEXT);
+        Ui.light(button, on);
+    }
+
+    /** The original's check box in front of the words. */
+    private static void check(TextView button, boolean on) {
+        Ui.light(button, on);
+        button.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
+        button.setCompoundDrawables(new CheckBox(on), null, null, null);
+        button.setCompoundDrawablePadding(Ui.px(14));
     }
 
     private void hudToggle(LinearLayout line, String name, int part) {
@@ -95,18 +105,16 @@ final class SettingsTab extends ScrollView implements Tab {
     }
 
     private void markToggle(TextView button, String name, int part) {
-        boolean hidden = (settings.hiddenHud() & part) != 0;
-        button.setText(name + (hidden ? ": hidden" : ": shown"));
-        mark(button, hidden);
+        button.setText(name);
+        check(button, (settings.hiddenHud() & part) != 0);
     }
 
     private void menuToggle(LinearLayout line, String name, int menu) {
         TextView button = Ui.button(getContext(), "", () -> setMenus(settings.movedMenus() ^ menu));
         add(line, button);
         menuMarks.add(() -> {
-            boolean moved = (settings.movedMenus() & menu) != 0;
-            button.setText(name + (moved ? ": on" : ": off"));
-            mark(button, moved);
+            button.setText(name);
+            check(button, (settings.movedMenus() & menu) != 0);
         });
         menuMarks.get(menuMarks.size() - 1).run();
     }
@@ -121,22 +129,22 @@ final class SettingsTab extends ScrollView implements Tab {
 
     private void heading(String title) {
         TextView view = Ui.heading(getContext(), title);
-        view.setPadding(0, Ui.px(16), 0, Ui.px(10));
+        view.setPadding(0, Ui.px(12), 0, Ui.px(6));
         list.addView(view);
     }
 
     private void note(String text) {
-        TextView view = Ui.text(getContext(), 22, Ui.TEXT_DIM);
+        TextView view = Ui.text(getContext(), 2, Ui.TEXT);
         view.setText(text);
-        view.setPadding(0, 0, 0, Ui.px(12));
+        view.setPadding(0, 0, 0, Ui.px(8));
         list.addView(view);
     }
 
     private LinearLayout line() {
         LinearLayout line = new LinearLayout(getContext());
         line.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(88));
-        params.bottomMargin = Ui.px(12);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.px(80));
+        params.bottomMargin = Ui.px(6);
         list.addView(line, params);
         return line;
     }

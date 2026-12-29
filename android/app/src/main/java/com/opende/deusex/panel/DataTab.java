@@ -36,12 +36,15 @@ final class DataTab extends LinearLayout implements Tab {
         for (int i = 0; i < PAGES.length; i++) {
             int index = i;
             buttons[i] = Ui.button(context, PAGES[i], () -> open(index));
-            LayoutParams params = new LayoutParams(0, Ui.px(72), 1);
-            params.setMargins(Ui.px(4), 0, Ui.px(4), Ui.px(16));
+            LayoutParams params = new LayoutParams(0, Ui.px(78), PAGES[i].length() + 2);
+            params.setMargins(Ui.px(3), 0, Ui.px(3), Ui.px(6));
+            buttons[i].setPadding(0, 0, Ui.px(6), 0);
             pages.addView(buttons[i], params);
         }
         addView(pages);
         FrameLayout body = new FrameLayout(context);
+        body.setBackground(Ui.frame(Frame.Kind.PANEL));
+        body.setPadding(Ui.px(30), Ui.px(26), Ui.px(30), Ui.px(26));
         list = new LinearLayout(context);
         list.setOrientation(VERTICAL);
         scroll = new ScrollView(context);
@@ -73,7 +76,7 @@ final class DataTab extends LinearLayout implements Tab {
         page = index;
         shown = null;
         for (int i = 0; i < buttons.length; i++) {
-            buttons[i].setBackground(Ui.pressable(i == index ? Ui.SURFACE_HIGH : Ui.SURFACE, i == index ? Ui.ACCENT : Ui.LINE, 10));
+            Ui.light(buttons[i], i == index);
         }
         scroll.scrollTo(0, 0);
         refresh();
@@ -95,8 +98,8 @@ final class DataTab extends LinearLayout implements Tab {
         }
         list.removeAllViews();
         if (page == 0) {
-            goals(items, true, "PRIMARY GOALS");
-            goals(items, false, "SECONDARY GOALS");
+            goals(items, true, "Primary Goals");
+            goals(items, false, "Secondary Goals");
             return;
         }
         for (int i = 0; items != null && i < items.length(); i++) {
@@ -105,8 +108,8 @@ final class DataTab extends LinearLayout implements Tab {
                 add(item.optString("text"), Ui.TEXT);
             } else {
                 TextView row = add(item.optString("who") + "\n" + item.optString("where")
-                        + (item.optBoolean("infolink") ? "  ·  Infolink" : ""), Ui.TEXT);
-                row.setBackground(Ui.pressable(Ui.SURFACE, Ui.LINE, 10));
+                        + (item.optBoolean("infolink") ? ", Infolink" : ""), Ui.TEXT);
+                row.setBackground(Ui.frame(Frame.Kind.BUTTON));
                 row.setOnClickListener(v -> sheet.openConversation(item));
             }
         }
@@ -125,7 +128,7 @@ final class DataTab extends LinearLayout implements Tab {
             for (int i = 0; items != null && i < items.length(); i++) {
                 JSONObject goal = items.optJSONObject(i);
                 if (goal.optBoolean("primary") == primary && goal.optBoolean("completed") == (pass == 1)) {
-                    add(goal.optString("text") + (pass == 1 ? "  (Completed)" : ""), pass == 1 ? Ui.TEXT_DIM : Ui.TEXT);
+                    add(goal.optString("text") + (pass == 1 ? "  [Completed]" : ""), pass == 1 ? Ui.TEXT_DIM : Ui.TEXT);
                 }
             }
         }
@@ -135,12 +138,11 @@ final class DataTab extends LinearLayout implements Tab {
     }
 
     private TextView add(String text, int color) {
-        TextView row = Ui.text(getContext(), 25, color);
+        TextView row = Ui.text(getContext(), 3, color);
         row.setText(text);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setLineSpacing(0, 1.15f);
         row.setPadding(Ui.px(18), Ui.px(14), Ui.px(18), Ui.px(14));
-        row.setBackground(Ui.box(Ui.SURFACE, 0, 10));
+        row.setBackground(Ui.frame(Frame.Kind.BOX));
         LayoutParams params = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         params.bottomMargin = Ui.px(8);
         list.addView(row, params);

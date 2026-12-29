@@ -2,7 +2,9 @@ package com.opende.deusex.panel;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -25,7 +27,8 @@ final class DetailSheet extends FrameLayout {
 
     DetailSheet(Context context) {
         super(context);
-        setBackgroundColor(Ui.BACKGROUND);
+        setBackground(new LayerDrawable(new Drawable[] {new ColorDrawable(Ui.BACKGROUND), Ui.frame(Frame.Kind.PANEL)}));
+        setPadding(Ui.px(34), Ui.px(30), Ui.px(34), Ui.px(30));
         // Touches must not fall through to the tab underneath.
         setClickable(true);
         setVisibility(GONE);
@@ -33,8 +36,8 @@ final class DetailSheet extends FrameLayout {
         page.setOrientation(LinearLayout.VERTICAL);
         LinearLayout header = new LinearLayout(context);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        title = Ui.text(context, 34, Ui.ACCENT);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title = new GameText(context, Fonts.TITLE, 3);
+        title.setTextColor(Ui.HEADER);
         header.addView(title, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         header.addView(Ui.button(context, "Close", this::close));
         page.addView(header);
@@ -87,7 +90,7 @@ final class DetailSheet extends FrameLayout {
         }
         if (item.optBoolean("canDrop")) {
             add(row, "Drop", "drop " + itemId);
-            TextView label = Ui.text(getContext(), 24, Ui.TEXT_DIM);
+            TextView label = Ui.text(getContext(), 3, Ui.TEXT_DIM);
             label.setText("Belt slot");
             label.setPadding(0, Ui.px(12), 0, Ui.px(8));
             actions.addView(label);
@@ -97,7 +100,7 @@ final class DetailSheet extends FrameLayout {
                 boolean here = slot == current;
                 TextView button = add(slots, String.valueOf(slot), here ? "unassign " + itemId : "assign " + itemId + " " + slot);
                 if (here) {
-                    button.setBackground(Ui.pressable(Ui.LINE, Ui.ACCENT, 10));
+                    Ui.light(button, true);
                 }
             }
         }
@@ -162,13 +165,12 @@ final class DetailSheet extends FrameLayout {
             LinearLayout row = new LinearLayout(getContext());
             row.setPadding(0, 0, 0, Ui.px(10));
             if (!label.isEmpty()) {
-                TextView name = Ui.text(getContext(), 25, Ui.ACCENT);
+                TextView name = Ui.text(getContext(), 3, Ui.HEADER);
                 name.setText(label);
-                row.addView(name, new LinearLayout.LayoutParams(Ui.px(270), LayoutParams.WRAP_CONTENT));
+                row.addView(name, new LinearLayout.LayoutParams(Ui.px(330), LayoutParams.WRAP_CONTENT));
             }
-            TextView body = Ui.text(getContext(), 25, line.optBoolean("strong") ? Ui.GOOD : Ui.TEXT);
+            TextView body = Ui.text(getContext(), 3, line.optBoolean("strong") ? Ui.GOOD : Ui.TEXT);
             body.setText(text.trim());
-            body.setLineSpacing(0, 1.15f);
             row.addView(body, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
             lines.addView(row);
         }
@@ -179,7 +181,7 @@ final class DetailSheet extends FrameLayout {
                 add(row(), "Fit to " + weapon.optString("name"), "mod " + id + " " + weapon.optLong("id"));
             }
             if (fits.length() == 0) {
-                TextView none = Ui.text(getContext(), 25, Ui.TEXT_DIM);
+                TextView none = Ui.text(getContext(), 3, Ui.TEXT_DIM);
                 none.setText("You carry no weapon that can take this.");
                 lines.addView(none);
             }

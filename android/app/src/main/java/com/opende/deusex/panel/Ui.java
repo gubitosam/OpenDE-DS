@@ -2,30 +2,39 @@ package com.opende.deusex.panel;
 
 import android.content.Context;
 import android.content.res.Resources;
-import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.util.DisplayMetrics;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.TextView;
 
+import org.json.JSONArray;
+
+import java.util.Arrays;
+
 /** Colours, sizes and small view helpers shared by every tab. */
 final class Ui {
-    static final int BACKGROUND = 0xff0a0d10;
-    static final int SURFACE = 0xff151b21;
-    static final int SURFACE_HIGH = 0xff222b34;
-    static final int LINE = 0xff3a4753;
-    static final int TEXT = 0xffe6e9ec;
-    static final int TEXT_DIM = 0xff98a4ae;
-    static final int ACCENT = 0xffe0b354;
-    static final int ENERGY = 0xff4fb3e8;
-    static final int GOOD = 0xff58b868;
-    static final int WARN = 0xffe0b354;
-    static final int BAD = 0xffe0564b;
-    static final int GONE = 0xff4a3030;
+    static final int BACKGROUND = 0xff000000;
+    static final int GOOD = 0xff00ff00;
+    static final int WARN = 0xffffff00;
+    static final int BAD = 0xffff3030;
+    /** The original's colours for belt text and for augmentations that are on or off. */
+    static final int BELT_TEXT = 0xff00aaff;
+    static final int AUG_ON = 0xff00ff00;
+    static final int AUG_OFF = 0xffffff00;
+
+    // From the colour theme the player chose in the game. These are its default, until a game runs.
+    static int WINDOW = 0xfffefefe;
+    static int BORDER = 0xffffffff;
+    static int BUTTON_FACE = 0xfffefefe;
+    static int BUTTON_TEXT = 0xffc8c8c8;
+    static int BUTTON_TEXT_LIT = 0xffffffff;
+    static int HEADER = 0xffffffff;
+    static int TEXT = 0xffc8c8c8;
+    static int TEXT_DIM = 0xff8c8c8c;
+    static int LINE = 0xff969696;
+    private static String theme = "";
 
     /** Sizes are written for the Thor's 1240 x 1080 lower screen and scaled to fit any other. */
     private static float unit = 1;
@@ -48,31 +57,82 @@ final class Ui {
         return Math.round(size * unit);
     }
 
-    static TextView text(Context context, float size, int color) {
-        TextView view = new TextView(context);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_PX, f(size));
+    /** Screen pixels for one pixel of the original's art, given for the Thor's lower screen. */
+    static int pixels(int scale) {
+        return Math.max(1, Math.round(scale * unit));
+    }
+
+    /**
+     * Takes over the colours of the game's HUD theme, in the order of its ColorThemeHUD classes. True if they
+     * are new. Views keep the colours they were made with, so all of them have to be made again.
+     */
+    static boolean setTheme(JSONArray colors) {
+        if (colors == null || colors.length() < 9 || colors.toString().equals(theme)) {
+            return false;
+        }
+        boolean first = theme.isEmpty();
+        theme = colors.toString();
+        int[] before = {WINDOW, BORDER, BUTTON_FACE, BUTTON_TEXT, BUTTON_TEXT_LIT, HEADER, TEXT};
+        WINDOW = brighter(colors.optInt(0));
+        BORDER = 0xff000000 | colors.optInt(1);
+        BUTTON_FACE = brighter(colors.optInt(3));
+        BUTTON_TEXT = 0xff000000 | colors.optInt(4);
+        BUTTON_TEXT_LIT = 0xff000000 | colors.optInt(5);
+        HEADER = 0xff000000 | colors.optInt(7);
+        TEXT = 0xff000000 | colors.optInt(8);
+        TEXT_DIM = times(TEXT, 0.7f);
+        LINE = times(WINDOW, 0.59f);
+        int[] after = {WINDOW, BORDER, BUTTON_FACE, BUTTON_TEXT, BUTTON_TEXT_LIT, HEADER, TEXT};
+        return !first || !Arrays.equals(before, after);
+    }
+
+    /** The original draws its windows at half strength over the lit game. Here black is behind them. */
+    private static int brighter(int color) {
+        return times(color, 2);
+    }
+
+    /** A shade of the window colour of the theme. */
+    static int mix(float strength) {
+        return times(WINDOW, strength);
+    }
+
+    private static int times(int color, float factor) {
+        int red = Math.min(255, Math.round((color >> 16 & 255) * factor));
+        int green = Math.min(255, Math.round((color >> 8 & 255) * factor));
+        int blue = Math.min(255, Math.round((color & 255) * factor));
+        return 0xff000000 | red << 16 | green << 8 | blue;
+    }
+
+    /** Running text at size 3. Size 2 is for labels. */
+    static GameText text(Context context, int scale, int color) {
+        GameText view = new GameText(context, Fonts.SMALL, scale);
         view.setTextColor(color);
-        view.setIncludeFontPadding(false);
         return view;
     }
 
-    static TextView heading(Context context, String title) {
-        TextView view = text(context, 28, ACCENT);
-        view.setTypeface(Typeface.DEFAULT_BOLD);
+    static GameText heading(Context context, String title) {
+        GameText view = new GameText(context, Fonts.HEADERS, 3);
+        view.setTextColor(HEADER);
         view.setText(title);
         view.setGravity(Gravity.CENTER_VERTICAL);
         return view;
     }
 
-    static TextView button(Context context, String label, Runnable action) {
-        TextView view = text(context, 26, TEXT);
+    static GameText button(Context context, String label, Runnable action) {
+        GameText view = new GameText(context, Fonts.HEADERS, 3);
         view.setText(label);
         view.setGravity(Gravity.CENTER);
-        view.setMinHeight(px(76));
-        view.setPadding(px(24), px(8), px(24), px(8));
-        view.setBackground(pressable(SURFACE_HIGH, LINE, 10));
+        view.setMinHeight(px(81));
+        view.setPadding(px(18), px(8), px(24), px(8));
+        light(view, false);
         view.setOnClickListener(v -> action.run());
         return view;
+    }
+
+    /** Marks a button as the selected one, or not. */
+    static void light(TextView button, boolean lit) {
+        button.setBackground(new Frame(Frame.Kind.BUTTON, lit));
+        button.setTextColor(lit ? BUTTON_TEXT_LIT : BUTTON_TEXT);
     }
 
     static void enable(View view, boolean enabled) {
@@ -80,30 +140,27 @@ final class Ui {
         view.setAlpha(enabled ? 1 : 0.4f);
     }
 
-    /** A box that lights up under the finger. */
-    static Drawable pressable(int fill, int line, float radius) {
-        StateListDrawable states = new StateListDrawable();
-        states.addState(new int[] {android.R.attr.state_pressed}, box(LINE, ACCENT, radius));
-        states.addState(new int[0], box(fill, line, radius));
-        return states;
+    static Drawable frame(Frame.Kind kind) {
+        return new Frame(kind, false);
     }
 
-    static GradientDrawable box(int fill, int line, float radius) {
+    /** A plain outline, for what the original has no picture for. */
+    static GradientDrawable outline(int line) {
         GradientDrawable drawable = new GradientDrawable();
-        drawable.setColor(fill);
-        drawable.setCornerRadius(f(radius));
-        if (line != 0) {
-            drawable.setStroke(Math.max(1, px(2)), line);
-        }
+        drawable.setColor(0xff000000);
+        drawable.setStroke(pixels(2), line);
         return drawable;
     }
 
-    /** Same thresholds everywhere: gone, badly hurt, hurt, fine. */
-    static int healthColor(int health, int max) {
-        if (health <= 0) {
-            return GONE;
-        }
-        float share = max > 0 ? (float) health / max : 1;
-        return share < 0.34f ? BAD : share < 0.67f ? WARN : GOOD;
+    /** GetColorScaled() of the original: green above 80%, yellow at 40%, red below 10%. */
+    static int scaled(float share) {
+        int red = Math.round(255 * Math.max(0, Math.min(1, (0.8f - share) / 0.4f)));
+        int green = Math.round(255 * Math.max(0, Math.min(1, (share - 0.1f) / 0.3f)));
+        return 0xff000000 | red << 16 | green << 8;
+    }
+
+    /** The same at the strength of the original's bars, so that white text stays readable on it. */
+    static int bar(float share) {
+        return times(scaled(share), 0.6f);
     }
 }

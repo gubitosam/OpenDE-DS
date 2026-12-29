@@ -2,12 +2,15 @@
 #include "core/objects.h"
 #include "core/vm.h"
 #include "engine/actor.h"
+#include "engine/canvas.h"
 #include "engine/console.h"
 #include "engine/input.h"
+#include "engine/resources.h"
 #include "engine/world.h"
 #include "extension/extension.h"
 #include "panel/bridge.h"
 #include "panel/command_queue.h"
+#include "panel/font_file.h"
 #include "panel/host.h"
 #include "panel/json.h"
 #include "panel/lookup.h"
@@ -474,6 +477,64 @@ TEST_CASE("panel textures arrive once per request, with no pixels for unknown on
     CHECK(textures["DeusExUI.Icons.BeltIconPistol"] > 0);
     REQUIRE(textures.count("DeusExUI.Icons.NoSuchIcon") == 1);
     CHECK(textures["DeusExUI.Icons.NoSuchIcon"] == 0);
+}
+
+TEST_CASE("panel turns the game's fonts into TrueType files", "[data][panel]")
+{
+    Playground game;
+    std::map<std::string, std::vector<uint8_t>> fonts;
+    game.host.setFontSink([&fonts](const std::string& path, const std::vector<uint8_t>& file) { fonts[path] = file; });
+    game.command("font DeusExUI.FontMenuSmall");
+    game.now += 5;
+    game.command("font DeusExUI.NoSuchFont");
+    game.command("font DeusExUI.Icons.BeltIconPistol");
+    game.run(2);
+    REQUIRE(fonts.size() == 3);
+    CHECK(fonts["DeusExUI.NoSuchFont"].empty());
+    CHECK(fonts["DeusExUI.Icons.BeltIconPistol"].empty());
+
+    const std::vector<uint8_t>& file = fonts["DeusExUI.FontMenuSmall"];
+    REQUIRE(file.size() > 1000);
+    auto number = [&file](size_t at, size_t bytes) {
+        uint32_t value = 0;
+        for (size_t i = 0; i < bytes; i++) {
+            value = (value << 8) + file.at(at + i);
+        }
+        return value;
+    };
+    CHECK(number(0, 4) == 0x00010000);
+    // All of a font file, its own checksum included, adds up to this.
+    uint32_t sum = 0;
+    for (size_t at = 0; at < file.size(); at += 4) {
+        sum += number(at, 4);
+    }
+    CHECK(sum == 0xb1b0afbaU);
+    std::map<std::string, size_t> tables;
+    for (size_t i = 0; i < number(4, 2); i++) {
+        size_t entry = 12 + i * 16;
+        tables[std::string(file.begin() + static_cast<std::ptrdiff_t>(entry), file.begin() + static_cast<std::ptrdiff_t>(entry) + 4)] = number(entry + 8, 4);
+        CHECK(number(entry + 8, 4) + number(entry + 12, 4) <= file.size());
+    }
+    CHECK(tables.size() == 10);
+    auto* font = dx::cast<dx::UFont>(dx::objects::loadObject("DeusExUI.FontMenuSmall", dx::objects::findClass("Engine.Font")));
+    REQUIRE(font != nullptr);
+    CHECK(number(tables["head"] + 18, 2) == static_cast<uint32_t>(dx::textHeight(font)) * panel::FontPixel);
+    // Entry 0 stands for missing characters, and the space comes first after it.
+    CHECK(number(tables["hmtx"] + 4, 2) == static_cast<uint32_t>(font->glyph(' ', nullptr)->width) * panel::FontPixel);
+}
+
+TEST_CASE("panel HUD snapshot carries the player's colour theme", "[data][panel]")
+{
+    Playground game;
+    dx::UObject* manager = panel::script::actor(game.player, "ThemeManager");
+    REQUIRE(manager != nullptr);
+    dx::vm::Call choose(manager, "SetHUDThemeByName");
+    choose.s("Amber");
+    dx::UObject* amber = panel::script::result<dx::UObject*>(choose);
+    REQUIRE(amber != nullptr);
+    game.run(10);
+    const auto* background = panel::script::find<dx::Color>(amber, "colors", 0);
+    CHECK(game.shows("hud", "\"theme\":[" + std::to_string((background->r << 16) + (background->g << 8) + background->b) + ","));
 }
 
 TEST_CASE("panel data tab lists goals and notes", "[data][panel]")

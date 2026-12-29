@@ -43,12 +43,16 @@ namespace panel {
 
         static constexpr double HudInterval = 0.1;
         static constexpr double TabInterval = 0.2;
+        // A font of the game as a TrueType file, or no bytes if there is no such font.
+        using FontSink = std::function<void(const std::string& path, const std::vector<uint8_t>& file)>;
+
         // Decoding is spread over frames, so opening a tab full of icons does not stall one.
         static constexpr int TexturesPerFrame = 2;
         // A tap answered later than this would surprise the player more than one that is lost.
         static constexpr double MaxCommandAge = 1.0;
 
         void setSink(Sink newSink) { sink = std::move(newSink); }
+        void setFontSink(FontSink newSink) { fontSink = std::move(newSink); }
         void setTextureSink(TextureSink newSink) { textureSink = std::move(newSink); }
 
         // Any thread.
@@ -83,6 +87,7 @@ namespace panel {
 
         Sink sink;
         TextureSink textureSink;
+        FontSink fontSink;
         struct WantedTexture {
             std::string path;
             /** Icons are drawn over the panel, so palette entry 0 is see-through, like the original's masked style. */

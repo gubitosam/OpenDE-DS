@@ -40,6 +40,7 @@ final class KeyboardView extends LinearLayout {
     private void add(LinearLayout row, String label, float weight, Runnable action) {
         TextView key = Ui.button(getContext(), label, action);
         key.setPadding(0, 0, 0, 0);
+        key.setBackground(Ui.frame(Frame.Kind.KEY));
         LayoutParams params = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight);
         params.setMargins(Ui.px(3), 0, Ui.px(3), 0);
         row.addView(key, params);
