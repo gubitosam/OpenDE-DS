@@ -161,12 +161,24 @@ namespace panel {
         } else if (verb == "give") {
             std::string className = line.substr(std::min(line.size(), verb.size() + 1));
             std::printf("panel give %s: %s\n", className.c_str(), debugGive(player, className) ? "ok" : "failed");
+        } else if (verb == "open") {
+            // Puts a keypad or a computer in the level and uses it.
+            dx::UClass* thing = dx::objects::findClass(line.substr(std::min(line.size(), verb.size() + 1)));
+            if (thing && script::alive(player)) {
+                dx::vm::Call spawn(player, "Spawn");
+                spawn.obj(thing).skip().skip().v(dx::actor::Location(player));
+                if (dx::UObject* made = script::alive(script::result<dx::UObject*>(spawn))) {
+                    dx::vm::Call(made, "Frob").obj(player).obj(nullptr).run();
+                }
+            }
         } else if (verb == "save") {
             saveFolder() = line.substr(std::min(line.size(), verb.size() + 1));
         } else if (verb == "hide") {
             host().showTab(Tab::Hidden);
         } else if (verb == "hidehud") {
             host().hideHud(static_cast<uint32_t>(std::atoi(line.substr(verb.size()).c_str())));
+        } else if (verb == "movemenus") {
+            host().moveMenus(static_cast<uint32_t>(std::atoi(line.substr(verb.size()).c_str())));
         } else if (verb == "cost") {
             Host::Cost cost = host().takeCost();
             double average = cost.frames > 0 ? cost.totalMs / cost.frames : 0;
@@ -198,6 +210,12 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_opende_deusex_panel_PanelBridge_nativeHideHud(JNIEnv*, jclass, jint parts)
 {
     panel::host().hideHud(static_cast<uint32_t>(parts));
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_opende_deusex_panel_PanelBridge_nativeMoveMenus(JNIEnv*, jclass, jint menus)
+{
+    panel::host().moveMenus(static_cast<uint32_t>(menus));
 }
 
 extern "C" JNIEXPORT jboolean JNICALL

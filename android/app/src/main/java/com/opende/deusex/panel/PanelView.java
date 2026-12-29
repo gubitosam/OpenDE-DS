@@ -16,6 +16,8 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
     private static final int SETTINGS_TAB = 6;
 
     private final Settings settings;
+    private final MenuBoard board;
+    private final PickupBar pickups;
     /** Black, over everything: see-through for the brightness, solid for the dark panel. */
     private final View shade;
     private boolean attached;
@@ -71,6 +73,13 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
         content.addView(pages, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
         addView(content);
 
+        board = new MenuBoard(context);
+        addView(board, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        pickups = new PickupBar(context);
+        LayoutParams pickupParams = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        pickupParams.bottomMargin = Ui.px(170);
+        addView(pickups, pickupParams);
+
         waiting = Ui.text(context, 34, Ui.TEXT_DIM);
         waiting.setGravity(Gravity.CENTER);
         addView(waiting);
@@ -86,6 +95,11 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
 
     private void applySettings() {
         PanelBridge.hideHud(settings.hiddenHud());
+        PanelBridge.moveMenus(settings.movedMenus());
+        if (settings.movedMenus() == 0) {
+            // The game stops reporting on menus then, so nothing else would clear these.
+            closeMenus();
+        }
         shade.setAlpha(dark ? 1 : 1 - settings.brightness() / 100f);
         shade.setOnClickListener(dark ? v -> setDark(false) : null);
         shade.setClickable(dark);
@@ -105,7 +119,13 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
         }
     }
 
+    private void closeMenus() {
+        board.close();
+        pickups.show(null);
+    }
+
     void detachFromGame() {
+        closeMenus();
         attached = false;
         PanelBridge.setListener(null);
         PanelBridge.showTab(PanelBridge.TAB_HIDDEN);
@@ -138,6 +158,7 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
     @Override
     public void onLoading() {
         sheet.close();
+        closeMenus();
         showWaiting("Loading…");
     }
 
@@ -145,6 +166,11 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
     public void onSection(String section, JSONObject data) {
         if (section.equals("info")) {
             sheet.showInfo(data);
+            return;
+        }
+        if (section.equals("menu")) {
+            board.show(data);
+            pickups.show(data.optJSONArray("received"));
             return;
         }
         if (section.equals("hud") && !showState(data.optString("blocked"))) {
@@ -161,6 +187,7 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
     /** False when there is no player to show anything about. */
     private boolean showState(String blocked) {
         if (blocked.equals("none")) {
+            closeMenus();
             showWaiting("OpenDE-DS\n\nWaiting for a game to start.");
             return false;
         }

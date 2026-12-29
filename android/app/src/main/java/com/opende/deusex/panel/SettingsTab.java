@@ -10,6 +10,9 @@ import android.widget.TextView;
 
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** The panel's own settings. */
 final class SettingsTab extends ScrollView implements Tab {
     private static final int[] LEVELS = {100, 75, 50, 25};
@@ -17,6 +20,7 @@ final class SettingsTab extends ScrollView implements Tab {
     private final Settings settings;
     private final LinearLayout list;
     private final Runnable changed;
+    private final List<Runnable> menuMarks = new ArrayList<>();
 
     /** changed runs after every change, and blank turns the panel dark. */
     SettingsTab(Context context, Settings settings, Runnable changed, Runnable blank) {
@@ -35,6 +39,19 @@ final class SettingsTab extends ScrollView implements Tab {
         LinearLayout second = line();
         hudToggle(second, "Ammunition", Settings.HUD_AMMO);
         hudToggle(second, "Active augs and gear", Settings.HUD_ACTIVE_ITEMS);
+
+        heading("MOVE TO THIS PANEL");
+        note("Off means the original menu on the game screen. Deus Ex has no loot menu, so items picked up are only announced.");
+        LinearLayout talk = line();
+        menuToggle(talk, "Conversation choices", Settings.MENU_CHOICES);
+        menuToggle(talk, "Items picked up", Settings.MENU_PICKUPS);
+        LinearLayout devices = line();
+        menuToggle(devices, "Keypads", Settings.MENU_KEYPADS);
+        menuToggle(devices, "Computers, ATMs", Settings.MENU_COMPUTERS);
+        menuToggle(devices, "Hacking", Settings.MENU_HACKING);
+        LinearLayout presets = line();
+        add(presets, Ui.button(context, "All on", () -> setMenus(Settings.MENU_ALL)));
+        add(presets, Ui.button(context, "All off", () -> setMenus(0)));
 
         heading("PANEL BRIGHTNESS");
         LinearLayout levels = line();
@@ -81,6 +98,25 @@ final class SettingsTab extends ScrollView implements Tab {
         boolean hidden = (settings.hiddenHud() & part) != 0;
         button.setText(name + (hidden ? ": hidden" : ": shown"));
         mark(button, hidden);
+    }
+
+    private void menuToggle(LinearLayout line, String name, int menu) {
+        TextView button = Ui.button(getContext(), "", () -> setMenus(settings.movedMenus() ^ menu));
+        add(line, button);
+        menuMarks.add(() -> {
+            boolean moved = (settings.movedMenus() & menu) != 0;
+            button.setText(name + (moved ? ": on" : ": off"));
+            mark(button, moved);
+        });
+        menuMarks.get(menuMarks.size() - 1).run();
+    }
+
+    private void setMenus(int menus) {
+        settings.setMovedMenus(menus);
+        for (Runnable mark : menuMarks) {
+            mark.run();
+        }
+        changed.run();
     }
 
     private void heading(String title) {
