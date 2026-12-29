@@ -32,6 +32,7 @@ final class TypingBoard extends LinearLayout {
 
     private enum Shift { OFF, ONCE, LOCKED }
 
+    private final LinearLayout top;
     private final TextView title;
     private final TextView text;
     private final TextView hide;
@@ -64,9 +65,10 @@ final class TypingBoard extends LinearLayout {
         setPadding(Ui.px(28), Ui.px(26), Ui.px(28), Ui.px(26));
         // Nothing below may be tapped through the gaps.
         setClickable(true);
-        LinearLayout top = new LinearLayout(context);
+        setGravity(Gravity.CENTER_VERTICAL);
+        top = new LinearLayout(context);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        title = Ui.heading(context, "Keyboard");
+        title = Ui.heading(context, "");
         top.addView(title, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         hide = Ui.button(context, "Hide", this::hide);
         top.addView(hide);
@@ -138,10 +140,11 @@ final class TypingBoard extends LinearLayout {
             setVisibility(GONE);
             return;
         }
-        String label = latest.optString("label");
-        title.setText(!inGame || label.isEmpty() ? "Keyboard" : label);
-        hide.setVisibility(inGame ? VISIBLE : INVISIBLE);
-        text.setText(inGame ? latest.optString("text") + "_" : "What you type appears on the game screen.");
+        // The launcher's field is not known here, so there is nothing to show above the keys.
+        top.setVisibility(inGame ? VISIBLE : GONE);
+        text.setVisibility(inGame ? VISIBLE : GONE);
+        title.setText(latest.optString("label"));
+        text.setText(latest.optString("text") + "_");
         if (inGame && latest.has("row") && symbols) {
             // The gamepad's keyboard has only the letters.
             symbols = false;

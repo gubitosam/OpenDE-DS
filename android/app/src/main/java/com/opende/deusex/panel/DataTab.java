@@ -113,9 +113,6 @@ final class DataTab extends LinearLayout implements Tab {
                 row.setOnClickListener(v -> sheet.openConversation(item));
             }
         }
-        if (list.getChildCount() == 0) {
-            add("Nothing here yet", Ui.TEXT_DIM);
-        }
     }
 
     private void goals(JSONArray items, boolean primary, String title) {

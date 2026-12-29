@@ -35,7 +35,6 @@ final class SettingsTab extends ScrollView implements Tab {
         addView(list);
 
         heading("Hide on the game screen");
-        note("Only while this panel is on. The game's own HUD options stay as they are.");
         LinearLayout first = line();
         hudToggle(first, "Item belt", Settings.HUD_BELT);
         hudToggle(first, "Health and air", Settings.HUD_HEALTH);
@@ -44,7 +43,6 @@ final class SettingsTab extends ScrollView implements Tab {
         hudToggle(second, "Active augs and gear", Settings.HUD_ACTIVE_ITEMS);
 
         heading("Move to this panel");
-        note("Off means the original menu on the game screen. Deus Ex has no loot menu, so items picked up are only announced.");
         LinearLayout talk = line();
         menuToggle(talk, "Conversation choices", Settings.MENU_CHOICES);
         menuToggle(talk, "Items picked up", Settings.MENU_PICKUPS);
@@ -71,7 +69,6 @@ final class SettingsTab extends ScrollView implements Tab {
         markLevel(buttons);
 
         heading("Dark panel");
-        note("Turns the panel black until you touch it. Hidden parts of the HUD come back meanwhile.");
         add(line(), Ui.button(context, "Go dark", blank));
     }
 
@@ -130,13 +127,6 @@ final class SettingsTab extends ScrollView implements Tab {
     private void heading(String title) {
         TextView view = Ui.heading(getContext(), title);
         view.setPadding(0, Ui.px(12), 0, Ui.px(6));
-        list.addView(view);
-    }
-
-    private void note(String text) {
-        TextView view = Ui.text(getContext(), 2, Ui.TEXT);
-        view.setText(text);
-        view.setPadding(0, 0, 0, Ui.px(8));
         list.addView(view);
     }
 

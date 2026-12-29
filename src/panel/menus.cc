@@ -286,8 +286,10 @@ namespace panel::menus {
             } else if (auto* words = dx::cast<UTextWindow>(top)) {
                 // The hacking window rains random letters behind its message.
                 bool rain = part->isA(dx::Name("ComputerScreenHack")) && script::object(part, "winDigits") == words;
+                // "Click on a camera view", and those are not on the panel.
+                bool cameraHint = part->isA(dx::Name("ComputerScreenSecurity")) && script::object(part, "winInfo") == words;
                 bool keypad = part->isA(dx::Name("HUDKeypadWindow"));
-                std::string text = rain ? std::string() : keypad ? keypadText(words->text()) : plain(words->text());
+                std::string text = rain || cameraHint ? std::string() : keypad ? keypadText(words->text()) : plain(words->text());
                 if (!text.empty()) {
                     beginItem(json, "text", words, part, place);
                     json.field("text", text).endObject();

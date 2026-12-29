@@ -49,9 +49,6 @@ final class InventoryTab extends LinearLayout implements Tab, GridView.DragListe
         ScrollView scroll = new ScrollView(context);
         scroll.addView(ammo);
         list.addView(scroll, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
-        TextView hint = Ui.text(context, 2, Ui.TEXT_DIM);
-        hint.setText("Tap to equip or use.\nDrag to move.\nHold for details, belt and drop.");
-        list.addView(hint);
         LayoutParams params = new LayoutParams(0, LayoutParams.MATCH_PARENT, 1);
         params.leftMargin = Ui.px(8);
 
@@ -59,11 +56,9 @@ final class InventoryTab extends LinearLayout implements Tab, GridView.DragListe
         beltPage.setOrientation(VERTICAL);
         beltPage.setBackground(new LayerDrawable(new Drawable[] {new ColorDrawable(Ui.BACKGROUND), Ui.frame(Frame.Kind.PANEL)}));
         beltPage.setPadding(Ui.px(30), Ui.px(30), Ui.px(30), Ui.px(30));
-        beltPage.addView(Ui.heading(context, "Item belt"));
-        TextView beltHint = Ui.text(context, 2, Ui.TEXT_DIM);
-        beltHint.setText("Drop it on a slot, or move it in the grid.");
-        beltHint.setPadding(0, Ui.px(12), 0, Ui.px(20));
-        beltPage.addView(beltHint);
+        TextView beltTitle = Ui.heading(context, "Item belt");
+        beltTitle.setPadding(0, 0, 0, Ui.px(20));
+        beltPage.addView(beltTitle);
         belt = new BeltTargets(context);
         beltPage.addView(belt, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
         beltPage.setVisibility(INVISIBLE);

@@ -196,7 +196,6 @@ final class AugBoard extends View {
                 word(canvas, "F" + key, places.get(i)[0] + 2, places.get(i)[1] + ICON - 10, scale);
             }
         }
-        word(canvas, "Tap: on or off.  Hold: details.", 16, 411, scale);
     }
 
     private void word(Canvas canvas, String text, float x, float y, float scale) {

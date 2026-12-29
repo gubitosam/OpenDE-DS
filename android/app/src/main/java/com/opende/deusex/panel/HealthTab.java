@@ -137,7 +137,7 @@ final class HealthTab extends FrameLayout implements Tab {
         JSONArray parts = data.optJSONArray("body");
         body.show(parts);
         int count = data.optInt("medkits");
-        kits.setText(count == 0 ? "No medkits" : "Medkits: " + count + "\nEach heals " + data.optInt("points") + " points");
+        kits.setText("Medkits: " + count + "\nHeal: " + data.optInt("points"));
         boolean anyHurt = false;
         for (int i = 0; i < NAMES.length; i++) {
             JSONObject part = parts == null ? null : parts.optJSONObject(i);

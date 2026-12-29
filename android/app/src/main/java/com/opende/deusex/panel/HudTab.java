@@ -129,7 +129,7 @@ final class HudTab extends LinearLayout implements Tab {
         air.show(airLeft, 100);
         belt.show(hud.optJSONArray("belt"));
         String name = hud.optString("held");
-        held.setText(name.isEmpty() ? "Empty hands" : name);
+        held.setText(name);
         showHeldIcon(hud.optJSONArray("belt"));
         showAmmo(hud.optJSONObject("ammo"));
         showActive(hud.optJSONArray("augs"), hud.optJSONArray("worn"));
@@ -196,7 +196,7 @@ final class HudTab extends LinearLayout implements Tab {
             icon.show(aug.optString("icon"), 32, 32);
             row.addView(icon, new LayoutParams(Ui.px(64), Ui.px(64)));
             TextView words = Ui.text(getContext(), 3, Ui.AUG_ON);
-            words.setText(aug.optString("name") + ". Tap to switch off.");
+            words.setText(aug.optString("name"));
             words.setPadding(Ui.px(14), 0, 0, 0);
             row.addView(words);
             row.setOnClickListener(v -> PanelBridge.send("aug " + aug.optLong("id")));
@@ -219,11 +219,6 @@ final class HudTab extends LinearLayout implements Tab {
             row.setText("- " + goal.optString("text"));
             row.setPadding(0, 0, 0, Ui.px(12));
             goals.addView(row);
-        }
-        if (goals.getChildCount() == 0) {
-            TextView none = Ui.text(getContext(), 3, Ui.TEXT_DIM);
-            none.setText("None right now");
-            goals.addView(none);
         }
     }
 }

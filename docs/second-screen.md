@@ -124,6 +124,7 @@ What differs from the brief or from the original:
 
 - **Looting.** Deus Ex has no loot menu. Searching a body takes everything at once and announces it. Only that announcement can move.
 - **Security cameras.** Their pictures are drawn by the game, so that screen stays on the game screen while its controls are on the panel as well. The pan speed slider is only on the game screen.
+- **No explanations.** The panel carries labels, values and the game's own words, and no hints, notes or status messages. When the game takes no commands, the tabs are only dimmed.
 - **Keyboard.** The panel never has focus, so Android's keyboard cannot open for it. `KeyboardView` sends letters, digits and spaces.
 
 None of this changes the balance. The original does not pause for these menus, and neither does the panel.
