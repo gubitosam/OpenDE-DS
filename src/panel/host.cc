@@ -3,6 +3,7 @@
 #include "core/objects.h"
 #include "engine/resources.h"
 #include "panel/actions.h"
+#include "panel/font_file.h"
 #include "panel/player_state.h"
 #include "panel/snapshot.h"
 
@@ -94,6 +95,14 @@ namespace panel {
         }
         if (command.verb == "icon" || command.verb == "image") {
             wantedTextures.push_back({ command.text, command.verb == "icon" });
+            return true;
+        }
+        if (command.verb == "font") {
+            auto* font = dx::cast<dx::UFont>(dx::objects::loadObject(command.text, dx::objects::findClass("Engine.Font")));
+            if (fontSink) {
+                // No bytes for an unknown font, so the panel does not ask again.
+                fontSink(command.text, font ? trueTypeFile(*font) : std::vector<uint8_t>());
+            }
             return true;
         }
         return false;

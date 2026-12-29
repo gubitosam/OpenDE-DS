@@ -49,6 +49,23 @@ namespace panel::snapshot {
             json.field("energyMax", script::real(player, "EnergyMax"));
         }
 
+        // The colours the player chose for the original's HUD, in the order of its ColorThemeHUD classes.
+        void theme(JsonWriter& json, dx::UObject* player)
+        {
+            constexpr int32_t Colors = 14;
+            dx::UObject* manager = script::actor(player, "ThemeManager");
+            dx::UObject* current = manager ? script::alive(script::callObject(manager, "GetCurrentHUDColorTheme")) : nullptr;
+            if (!current) {
+                return;
+            }
+            json.key("theme").beginArray();
+            for (int32_t i = 0; i < Colors; i++) {
+                const dx::Color* color = script::find<dx::Color>(current, "colors", i);
+                json.value(color ? (color->r << 16) + (color->g << 8) + color->b : 0);
+            }
+            json.endArray();
+        }
+
         void picture(JsonWriter& json, const char* key, dx::UObject* texture)
         {
             json.key(key);
@@ -257,6 +274,7 @@ namespace panel::snapshot {
         json.field("blocked", blockName(currentBlock(player)));
         if (player) {
             dx::UObject* inHand = script::actor(player, "inHand");
+            theme(json, player);
             energy(json, player);
             body(json, player);
             belt(json, player);
@@ -347,6 +365,8 @@ namespace panel::snapshot {
             json.field("name", script::string(augmentation, "AugmentationName"));
             picture(json, "icon", script::object(augmentation, "Icon"));
             uint8_t location = script::byte(augmentation, "AugmentationLocation");
+            // The slot on the original's screen: cranial, eyes, torso, arms, legs, subdermal, default.
+            json.field("location", static_cast<int32_t>(location));
             json.field("place", script::string(augmentation, "AugLocsText", location));
             json.field("key", script::integer(augmentation, "HotKeyNum"));
             json.field("level", script::integer(augmentation, "CurrentLevel") + 1);
