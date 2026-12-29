@@ -4,10 +4,10 @@
 
 <img src="assets/opende-logo.png" alt="OpenDE" width="560" />
 
-<h3>Native Android Port of OpenDE — <em>Deus Ex</em> (2000)</h3>
+<h3>OpenDE-DS — <em>Deus Ex</em> (2000) on two screens</h3>
 
 <p>
-  <a href="https://github.com/JMAccorsi/OpenDE-Android/releases"><img src="https://img.shields.io/github/v/release/JMAccorsi/OpenDE-Android?include_prereleases&style=for-the-badge&logo=android&logoColor=white&color=1f6feb" alt="Latest Release" /></a>
+  <a href="https://github.com/gubitosam/OpenDE-DS/releases"><img src="https://img.shields.io/github/v/release/gubitosam/OpenDE-DS?include_prereleases&style=for-the-badge&logo=android&logoColor=white&color=1f6feb" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B%20(arm64--v8a)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+ arm64-v8a" />
   <img src="https://img.shields.io/badge/Renderer-OpenGL%20ES%203.2-5586A4?style=for-the-badge&logo=opengl&logoColor=white" alt="OpenGL ES 3.2" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="MIT License" /></a>
@@ -25,10 +25,29 @@
 
 ---
 
+**OpenDE-DS** plays *Deus Ex* on the top screen of a dual-screen Android handheld, such as the AYN Thor, with a live touch panel on the bottom one. It is a fork of **[OpenDE Android](https://github.com/JMAccorsi/OpenDE-Android)** and installs beside it.
+
+<p align="center">
+  <img src="assets/second-screen.png" alt="Liberty Island on the top screen, and the touch panel's HUD tab with health, energy, goals and the item belt on the bottom screen" width="560" />
+</p>
+
+## Second Screen
+
+- **Six live tabs:** HUD, Inventory, Augmentations, Health, Skills and Data. Tap to use, equip, heal or switch something on, and hold for details.
+- **The game's own look:** the panel draws with the fonts, icons and windows from your copy of the game, and follows the HUD colour theme you choose in its options.
+- **Menus that can move down:** conversation choices, keypads, computers and hacking, plus a list of what you just picked up. Each has its own switch in the panel's Setup tab, and all are off at first.
+- **A cleaner top screen:** hide the parts of the HUD that the panel already shows.
+- **The gamepad stays with the game** while you touch the panel. The panel never pauses the game.
+- On a device with one screen, no panel appears.
+
+How it works is described in [docs/second-screen.md](docs/second-screen.md).
+
+---
+
 **OpenDE Android** is a native `arm64-v8a` port of **[OpenDE](https://github.com/jarmitage99/OpenDE)** — an open-source C++23 reimplementation of the *Deus Ex* (2000) engine that executes the original game's UnrealScript bytecode directly from the shipped `.u` packages on **SDL3** and **OpenGL ES 3.2**.
 
 > [!IMPORTANT]
-> **Original Game Data Required:** You must own *Deus Ex: Game of the Year Edition* (`1112fm`, Steam or GOG). No copyrighted game files are included in this repository or its releases. You can download or extract your copy **directly on your Android device** using the built-in launcher — no PC required.
+> **Original Game Data Required:** You must own *Deus Ex: Game of the Year Edition* (`1112fm`, Steam or GOG). The game's maps, textures, sounds and music are not included. You can download or extract your copy **directly on your Android device** using the built-in launcher — no PC required.
 
 ---
 
@@ -49,8 +68,8 @@
 
 > **Requirements:** Android 8.0+ (API 26+) on an `arm64-v8a` device.
 
-1. **Install the APK** — Download the latest `openDE-v*-arm64-v8a.apk` from the **[Releases](https://github.com/JMAccorsi/OpenDE-Android/releases)** page.
-2. **Add your game data** — Launch **OpenDE** and open **Install & Updates...** (or follow the first-run wizard) to choose one of three methods:
+1. **Install the APK** — Download the latest `OpenDE-DS-*-arm64-v8a.apk` from the **[Releases](https://github.com/gubitosam/OpenDE-DS/releases)** page.
+2. **Add your game data** — Launch **OpenDE-DS** and open **Install & Updates...** (or follow the first-run wizard) to choose one of three methods:
    - **Steam:** Sign in via Steam Guard QR code or credentials to download *Deus Ex GOTY* (App `6910` / Depot `6911`).
    - **GOG Installer:** Pick your `setup_deus_ex_goty*.exe` file to extract it natively on-device.
    - **Existing Folder:** Select a folder containing `System/`, `Maps/`, `Textures/`, `Sounds/`, and `Music/`.
@@ -102,6 +121,8 @@ cmake --build build -j"$(nproc)"
 
 This project stands on the shoulders of the *Deus Ex* and open-source communities:
 
+- **[OpenDE Android](https://github.com/JMAccorsi/OpenDE-Android)** — The Android port that OpenDE-DS is built on, by **[JMAccorsi](https://github.com/JMAccorsi)**.
+- **[OpenMW-DS](https://github.com/Josh-Daniels/OpenMW-DS)** — The inspiration for the second screen, by **[Josh-Daniels](https://github.com/Josh-Daniels)**. No code or assets were taken from it.
 - **[OpenDE](https://github.com/jarmitage99/OpenDE)** — Upstream open-source *Deus Ex* engine & editor by **[jarmitage99](https://github.com/jarmitage99)** (MIT License), with special thanks to Unreal Engine 1 / *Deus Ex* legends credited upstream: **gildor**, **dpJudas**, **jmarshall**, **AnthraX**, and **Marco888**.
 - **[DXLauncher (`deusex-launcher`)](https://github.com/JuggyMcNutty/deusex-launcher)** — Native SDL3 launcher UI toolkit, asset parser, 3D controller preview, and theme system by **[JuggyMcNutty](https://github.com/JuggyMcNutty)**.
 - **[DXController](https://github.com/dsgls/DXController)** — Full gamepad navigation, radial weapon/aug wheels, on-screen keyboard, and rotating autosaves by **[dsgls](https://github.com/dsgls)** (with thanks to **mkentie** for [Deus Exe](https://kentie.net/article/dxguide/)).
@@ -126,5 +147,5 @@ This project stands on the shoulders of the *Deus Ex* and open-source communitie
 
 ### Legal & Transparency
 
-- **Deus Ex (2000)** is owned by **Ion Storm / Eidos Interactive / Square Enix / Embracer Group**. No proprietary game assets are distributed in this repository or its releases.
+- **Deus Ex (2000)** is owned by **Ion Storm / Eidos Interactive / Square Enix / Embracer Group**. The game's maps, textures, sounds and music are not distributed here. As in OpenDE Android, the repository and the app do contain a modified `DeusEx.u` script package (controller hooks) and a Portuguese translation of the game's text.
 - **AI-Assisted Development Notice:** Parts of this Android port, its launcher integration, native installers, and bug fixes were developed and debugged with AI assistance.
