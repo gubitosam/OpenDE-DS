@@ -1,0 +1,154 @@
+#include "panel/bridge.h"
+
+#include "core/objects.h"
+#include "engine/actor.h"
+#include "panel/host.h"
+#include "panel/script_access.h"
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+
+#ifdef __ANDROID__
+#include <jni.h>
+#endif
+
+namespace panel {
+    namespace {
+        double seconds()
+        {
+            return static_cast<double>(SDL_GetTicks()) / 1000.0;
+        }
+
+        std::map<std::string, std::string>& lastSections()
+        {
+            static std::map<std::string, std::string> sections;
+            return sections;
+        }
+
+#ifdef __ANDROID__
+        jclass bridgeClass = nullptr;
+        jmethodID sectionMethod = nullptr;
+
+        jbyteArray byteArray(JNIEnv* env, std::string_view bytes)
+        {
+            jsize size = static_cast<jsize>(bytes.size());
+            jbyteArray array = env->NewByteArray(size);
+            if (array) {
+                env->SetByteArrayRegion(array, 0, size, static_cast<const jbyte*>(static_cast<const void*>(bytes.data())));
+            }
+            return array;
+        }
+
+        void sendToJava(std::string_view section, const std::string& json)
+        {
+            JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+            if (!env || !bridgeClass) {
+                return;
+            }
+            // Bytes, because NewStringUTF wants modified UTF-8.
+            jstring name = env->NewStringUTF(std::string(section).c_str());
+            jbyteArray payload = byteArray(env, json);
+            if (name && payload) {
+                env->CallStaticVoidMethod(bridgeClass, sectionMethod, name, payload);
+            }
+            if (env->ExceptionCheck()) {
+                env->ExceptionClear();
+            }
+            env->DeleteLocalRef(payload);
+            env->DeleteLocalRef(name);
+        }
+#endif
+    }
+
+    void connectBridge()
+    {
+#ifdef __ANDROID__
+        JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+        if (!env || bridgeClass) {
+            return;
+        }
+        jclass local = env->FindClass("com/opende/deusex/panel/PanelBridge");
+        if (local) {
+            sectionMethod = env->GetStaticMethodID(local, "onSection", "(Ljava/lang/String;[B)V");
+            if (sectionMethod) {
+                bridgeClass = static_cast<jclass>(env->NewGlobalRef(local));
+            }
+            env->DeleteLocalRef(local);
+        }
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+        }
+        if (!bridgeClass) {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "OpenDE_Panel: PanelBridge not found, the second screen stays empty");
+            return;
+        }
+        host().setSink(sendToJava);
+#endif
+    }
+
+    bool debugGive(dx::UObject* player, const std::string& className)
+    {
+        dx::UClass* itemClass = dx::objects::findClass(className);
+        if (!script::alive(player) || !itemClass) {
+            return false;
+        }
+        dx::vm::Call spawn(player, "Spawn");
+        spawn.obj(itemClass).skip().skip().v(dx::actor::Location(player));
+        dx::UObject* item = script::alive(script::result<dx::UObject*>(spawn));
+        if (!item) {
+            return false;
+        }
+        *const_cast<dx::UObject**>(script::find<dx::UObject*>(player, "FrobTarget")) = item;
+        dx::vm::Call pickup(player, "HandleItemPickup");
+        pickup.obj(item).b(false);
+        return script::result<uint32_t>(pickup) != 0;
+    }
+
+    void debugCommand(dx::UObject* player, const std::string& line)
+    {
+        std::string verb = line.substr(0, line.find(' '));
+        if (verb == "show") {
+#ifndef __ANDROID__
+            host().setSink([](std::string_view section, const std::string& json) {
+                lastSections()[std::string(section)] = json;
+            });
+#endif
+            host().showTab(static_cast<Tab>(std::atoi(line.substr(verb.size()).c_str())));
+        } else if (verb == "give") {
+            std::string className = line.substr(std::min(line.size(), verb.size() + 1));
+            std::printf("panel give %s: %s\n", className.c_str(), debugGive(player, className) ? "ok" : "failed");
+        } else if (verb == "hide") {
+            host().showTab(Tab::Hidden);
+        } else if (verb == "dump") {
+            for (const auto& [section, json] : lastSections()) {
+                std::printf("panel %s %s\n", section.c_str(), json.c_str());
+            }
+            std::fflush(stdout);
+        } else {
+            host().send(std::to_string(host().epoch()) + " " + line, seconds());
+        }
+    }
+}
+
+#ifdef __ANDROID__
+extern "C" JNIEXPORT void JNICALL
+Java_com_opende_deusex_panel_PanelBridge_nativeShowTab(JNIEnv*, jclass, jint tab)
+{
+    panel::host().showTab(static_cast<panel::Tab>(tab));
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_opende_deusex_panel_PanelBridge_nativeCommand(JNIEnv* env, jclass, jbyteArray line)
+{
+    jsize size = line ? env->GetArrayLength(line) : 0;
+    std::string text(static_cast<size_t>(size), '\0');
+    if (size > 0) {
+        env->GetByteArrayRegion(line, 0, size, static_cast<jbyte*>(static_cast<void*>(text.data())));
+    }
+    panel::host().send(text, panel::seconds());
+}
+#endif

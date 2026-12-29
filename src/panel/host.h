@@ -1,0 +1,62 @@
+#pragma once
+
+#include "panel/command_queue.h"
+
+#include <atomic>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+
+namespace dx {
+    class UObject;
+}
+
+namespace panel {
+    enum class Tab : int32_t {
+        Hidden = -1,
+        Hud = 0,
+        Count,
+    };
+
+    // The game thread's end of the panel: sends snapshots out, carries out queued commands.
+    // Costs one atomic read per frame while no panel is showing.
+    class Host {
+    public:
+        // Called on the game thread with a section name and its JSON.
+        using Sink = std::function<void(std::string_view section, const std::string& json)>;
+
+        static constexpr double HudInterval = 0.1;
+        // A tap answered later than this would surprise the player more than one that is lost.
+        static constexpr double MaxCommandAge = 1.0;
+
+        void setSink(Sink newSink) { sink = std::move(newSink); }
+
+        // Any thread.
+        void showTab(Tab tab);
+        bool send(std::string_view command, double now) { return commands.push(command, now); }
+
+        // Game thread. `player` may be null or any pawn.
+        void tick(dx::UObject* player, double now);
+        // Before a map is unloaded: object handles in older snapshots become invalid.
+        void beginMapChange();
+        uint32_t epoch() const { return currentEpoch; }
+
+    private:
+        void runCommands(dx::UObject* player, double now);
+        void publish(std::string_view section, const std::string& json);
+
+        Sink sink;
+        CommandQueue commands;
+        std::atomic<Tab> visibleTab { Tab::Hidden };
+        // Set when a panel appears, so that it gets every section even if nothing changed.
+        std::atomic<bool> resend { false };
+        uint32_t currentEpoch = 1;
+        double nextHud = 0;
+        std::unordered_map<std::string, std::string> sent;
+    };
+
+    // The one instance the game and the Android bridge share.
+    Host& host();
+}
