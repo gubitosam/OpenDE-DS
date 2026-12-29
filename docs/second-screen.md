@@ -20,6 +20,7 @@ Game::step()
 | `src/panel/command_queue.*` | The only thing both threads touch, besides a few atomics. |
 | `src/panel/host.*` | Timing, change detection, epochs, and when commands are refused. |
 | `src/panel/game_hud.*` | Hides parts of the game's HUD while the panel shows them. |
+| `src/panel/menus.*` | The original's open menus, for those that moved to the panel. |
 | `src/panel/bridge.*` | JNI, and the `panel` debug verb. |
 | `com.opende.deusex.panel` | The Android side: finding the display, the window, the tabs. |
 
@@ -96,9 +97,25 @@ The Setup tab keeps its settings in the app's own preferences, not in the game's
 
 Swapping the two screens was planned and then left out, as Michael decided.
 
+### Menus that move to the panel
+
+Conversation choices, items picked up, keypads, computers with ATMs, and hacking each have a switch in Setup. All are off at first, which leaves the original menus alone.
+
+The original menu still opens and does all the work. `src/panel/menus.*` lists the buttons, text fields, lists and texts of the open window, and the panel lays them out again in the same order with room for fingers. A tap calls `PressButton` on the original's own button, and a key goes to its own text field. Wrong passwords, hacking time, detection and lockouts are therefore the original's. Commands reach only windows inside the menu that is open.
+
+The game screen leaves the moved window out when drawing (`extension::setUndrawnWindows`). The window stays open and keeps the focus, so the gamepad still works in it, and Back closes it. If the panel sleeps or goes away in the middle, the menu appears on the game screen at once.
+
+What differs from the brief or from the original:
+
+- **Looting.** Deus Ex has no loot menu. Searching a body takes everything at once and announces it. Only that announcement can move.
+- **Security cameras.** Their pictures are drawn by the game, so that screen stays on the game screen while its controls are on the panel as well. The pan speed slider is only on the game screen.
+- **Keyboard.** The panel never has focus, so Android's keyboard cannot open for it. `KeyboardView` sends letters, digits and spaces.
+
+None of this changes the balance. The original does not pause for these menus, and neither does the panel.
+
 ### When the panel may only look
 
-Commands are refused when the original would not let the player do the same: no player, dead, in a conversation, a menu or modal window open, or `RestrictInput()` true (cutscenes, paralysis). The panel dims and says why.
+Commands other than those for a moved menu are refused when the original would not let the player do the same: no player, dead, in a conversation, a menu or modal window open, or `RestrictInput()` true (cutscenes, paralysis). The panel dims and says why.
 
 ## Pausing and balance
 
@@ -133,7 +150,7 @@ deusex --game <dir> --frames 90 --at "10:panel show 0" --at "20:panel give DeusE
        --at "40:panel belt 1" --at "80:panel dump" 01_NYC_UNATCOIsland
 ```
 
-`panel save <dir>` writes the snapshots and pictures to files, and `panel cost` prints the time that the panel took on the game thread since the last `panel cost`. On Android the lines go into `OpenDE/debug_cmd.txt`, and the answer to `logcat`. The activity's `map` extra opens a map directly.
+`panel open <class>` puts a keypad or a computer in the level and uses it. `panel save <dir>` writes the snapshots and pictures to files, and `panel cost` prints the time that the panel took on the game thread since the last `panel cost`. On Android the lines go into `OpenDE/debug_cmd.txt`, and the answer to `logcat`. The activity's `map` extra opens a map directly.
 
 Measured on a desktop machine, on Liberty Island with a full belt, each tab costs 0.02 ms per frame on average and 0.3 ms at worst. That covers the game thread only. The time Android needs to draw the views has to be measured on the handheld.
 
@@ -143,4 +160,4 @@ Sleep, wake, leaving the game and removing the display were tried on an Android 
 
 - **Focus.** If a system update gives focus to the panel after all, the gamepad stops working. Only the real device can show this.
 - **Mods.** Snapshots read variables by name. A missing one gives an empty value and not a crash, but a mod that changes how inventory works could make an action behave differently.
-- **Upstream merges.** `main.cc` calls the panel in a few places. Everything else is in new files.
+- **Upstream merges.** `src/extension/window.cc` skips the moved windows when drawing, and `main.cc` calls the panel in a few places. Everything else is in new files.
