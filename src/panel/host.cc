@@ -39,6 +39,8 @@ namespace panel {
     void Host::tick(dx::UObject* pawn, double now)
     {
         if (visibleTab == Tab::Hidden) {
+            // The panel may have slept or gone away. Its parts of the HUD come back.
+            gameHud.hide(deusExPlayer(pawn), 0);
             return;
         }
         auto start = std::chrono::steady_clock::now();
@@ -58,6 +60,7 @@ namespace panel {
         }
         dx::UObject* player = deusExPlayer(pawn);
         runCommands(player, now);
+        gameHud.hide(player, hudParts);
         if (now >= nextHud) {
             nextHud = now + HudInterval;
             publish("hud", snapshot::hud(player));

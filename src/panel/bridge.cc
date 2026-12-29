@@ -165,6 +165,8 @@ namespace panel {
             saveFolder() = line.substr(std::min(line.size(), verb.size() + 1));
         } else if (verb == "hide") {
             host().showTab(Tab::Hidden);
+        } else if (verb == "hidehud") {
+            host().hideHud(static_cast<uint32_t>(std::atoi(line.substr(verb.size()).c_str())));
         } else if (verb == "cost") {
             Host::Cost cost = host().takeCost();
             double average = cost.frames > 0 ? cost.totalMs / cost.frames : 0;
@@ -190,6 +192,12 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_opende_deusex_panel_PanelBridge_nativeShowTab(JNIEnv*, jclass, jint tab)
 {
     panel::host().showTab(static_cast<panel::Tab>(tab));
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_opende_deusex_panel_PanelBridge_nativeHideHud(JNIEnv*, jclass, jint parts)
+{
+    panel::host().hideHud(static_cast<uint32_t>(parts));
 }
 
 extern "C" JNIEXPORT jboolean JNICALL

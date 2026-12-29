@@ -492,3 +492,62 @@ TEST_CASE("panel data tab lists goals and notes", "[data][panel]")
     CHECK(game.shows("data", "{\"text\":\"Find Paul\",\"primary\":true,\"completed\":false}"));
     CHECK(game.shows("hud", "Find Paul"));
 }
+
+TEST_CASE("panel hides parts of the game's HUD only while it is visible", "[data][panel]")
+{
+    Playground game;
+    dx::UObject* hud = panel::script::actor(dx::extension::rootWindow(), "hud");
+    REQUIRE(hud != nullptr);
+    dx::UObject* belt = panel::script::actor(hud, "belt");
+    dx::UObject* hit = panel::script::actor(hud, "hit");
+    auto beltShown = [belt] { return panel::script::callFlag(belt, "IsVisible"); };
+    auto hitShown = [hit] { return panel::script::callFlag(hit, "IsVisible"); };
+    // The windows hide and show themselves in their own tick, which the game loop runs first.
+    auto run = [&game] {
+        for (int i = 0; i < 3; i++) {
+            dx::extension::tick(1.0f / 30.0f);
+            game.run(1);
+        }
+    };
+    run();
+    REQUIRE(beltShown());
+    REQUIRE(hitShown());
+
+    game.host.hideHud(panel::HudBelt | panel::HudHealth);
+    run();
+    CHECK_FALSE(beltShown());
+    CHECK_FALSE(hitShown());
+
+    // The original shows its HUD again when a menu closes.
+    dx::vm::Call(hud, "UpdateSettings").obj(game.player).run();
+    run();
+    CHECK_FALSE(beltShown());
+    CHECK_FALSE(hitShown());
+    CHECK(panel::script::flag(game.player, "bObjectBeltVisible"));
+
+    SECTION("one part comes back when its setting changes")
+    {
+        game.host.hideHud(panel::HudHealth);
+        run();
+        CHECK(beltShown());
+        CHECK_FALSE(hitShown());
+    }
+    SECTION("everything comes back when the panel goes away")
+    {
+        game.host.showTab(panel::Tab::Hidden);
+        run();
+        CHECK(beltShown());
+        CHECK(hitShown());
+    }
+}
+
+TEST_CASE("panel shows worn gear with its charge", "[data][panel]")
+{
+    Playground game;
+    dx::UObject* armor = game.carried("BallisticArmor");
+    CHECK_FALSE(game.shows("hud", "\"charge\":"));
+    game.act("use", armor);
+    game.run(10);
+    INFO(game.sections["hud"]);
+    CHECK(game.shows("hud", "\"charge\":"));
+}

@@ -14,6 +14,7 @@ import org.json.JSONObject;
 final class HudTab extends LinearLayout implements Tab {
     private final BodyView body;
     private final MeterView energy;
+    private final MeterView air;
     private final TextView held;
     private final TextView ammo;
     private final TextView ammoType;
@@ -32,6 +33,10 @@ final class HudTab extends LinearLayout implements Tab {
 
         LinearLayout side = new LinearLayout(context);
         side.setOrientation(VERTICAL);
+        air = new MeterView(context, "AIR", Ui.ENERGY);
+        LayoutParams airParams = new LayoutParams(LayoutParams.MATCH_PARENT, Ui.px(76));
+        airParams.bottomMargin = Ui.px(20);
+        side.addView(air, airParams);
         energy = new MeterView(context, "BIOELECTRIC ENERGY", Ui.ENERGY);
         side.addView(energy, new LayoutParams(LayoutParams.MATCH_PARENT, Ui.px(76)));
 
@@ -92,11 +97,15 @@ final class HudTab extends LinearLayout implements Tab {
     public void show(JSONObject hud) {
         body.show(hud.optJSONArray("body"));
         energy.show((float) hud.optDouble("energy", 0), (float) hud.optDouble("energyMax", 100));
+        air.setVisibility(hud.has("air") ? VISIBLE : GONE);
+        float airLeft = (float) hud.optDouble("air", 100);
+        air.show(airLeft, 100);
+        air.setColor(airLeft < 25 ? Ui.BAD : Ui.ENERGY);
         belt.show(hud.optJSONArray("belt"));
         String name = hud.optString("held");
         held.setText(name.isEmpty() ? "Empty hands" : name);
         showAmmo(hud.optJSONObject("ammo"));
-        showAugs(hud.optJSONArray("augs"));
+        showActive(hud.optJSONArray("augs"), hud.optJSONArray("worn"));
         showGoals(hud.optJSONArray("goals"));
     }
 
@@ -118,13 +127,20 @@ final class HudTab extends LinearLayout implements Tab {
         ammoType.setText(data.optString("type") + ", " + data.optInt("total") + " in all");
     }
 
-    private void showAugs(JSONArray list) {
-        String state = String.valueOf(list);
+    private void showActive(JSONArray list, JSONArray worn) {
+        String state = String.valueOf(list) + worn;
         if (state.equals(shownAugs)) {
             return;
         }
         shownAugs = state;
         augs.removeAllViews();
+        for (int i = 0; worn != null && i < worn.length(); i++) {
+            JSONObject item = worn.optJSONObject(i);
+            TextView row = Ui.text(getContext(), 24, Ui.TEXT);
+            row.setText(item.optString("name") + ": " + item.optInt("charge") + "% charge");
+            row.setPadding(Ui.px(20), Ui.px(8), Ui.px(20), Ui.px(8));
+            augs.addView(row, below(6));
+        }
         for (int i = 0; list != null && i < list.length(); i++) {
             JSONObject aug = list.optJSONObject(i);
             // Infolink and IFF are always on and cost nothing.

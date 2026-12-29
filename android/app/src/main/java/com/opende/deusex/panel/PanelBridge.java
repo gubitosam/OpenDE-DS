@@ -123,6 +123,17 @@ public final class PanelBridge {
         }
     }
 
+    /** Parts of the game's own HUD to hide while the panel is visible. */
+    static void hideHud(int parts) {
+        try {
+            nativeHideHud(parts);
+        } catch (UnsatisfiedLinkError e) {
+            Log.w(TAG, "native library not loaded yet");
+        }
+    }
+
+    private static native void nativeHideHud(int parts);
+
     private static native void nativeShowTab(int tab);
 
     private static native boolean nativeCommand(byte[] line);

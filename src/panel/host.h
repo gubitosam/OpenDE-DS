@@ -1,6 +1,7 @@
 #pragma once
 
 #include "panel/command_queue.h"
+#include "panel/game_hud.h"
 
 #include <atomic>
 #include <cstdint>
@@ -51,6 +52,8 @@ namespace panel {
 
         // Any thread.
         void showTab(Tab tab);
+        // Parts of the game's HUD to hide while the panel is visible, as HudPart bits.
+        void hideHud(uint32_t parts) { hudParts = parts; }
         bool send(std::string_view command, double now) { return commands.push(command, now); }
 
         // Game thread. `player` may be null or any pawn.
@@ -84,6 +87,8 @@ namespace panel {
         };
         std::deque<WantedTexture> wantedTextures;
         CommandQueue commands;
+        std::atomic<uint32_t> hudParts { 0 };
+        GameHud gameHud;
         std::atomic<Tab> visibleTab { Tab::Hidden };
         // Set when a panel appears, so that it gets every section even if nothing changed.
         std::atomic<bool> resend { false };
