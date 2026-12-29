@@ -67,6 +67,24 @@ A command is a line of text, `<epoch> <verb> <arguments>`.
 - **Age.** A command the game could not answer within a second is dropped, so taps made during a long stall do not all fire at once afterwards.
 - **Validity.** An object number is accepted only if that object is still in the list it came from, such as the player's inventory.
 
+Requests for pictures and details are only checked for their epoch. They change nothing, and the panel asks for a picture only once.
+
+### The tabs
+
+| Tab | Tap | Hold |
+| --- | --- | --- |
+| HUD | Belt slot: equip | |
+| Inventory | Equip or use, by the same rule as the original's buttons | Details, drop, belt slot, ammunition, weapon mods |
+| Augs | Switch on or off | Description, upgrade |
+| Health | Heal one part, or all | |
+| Skills | Details, upgrade | |
+| Data | Goals, notes, conversations, images | |
+
+- **Details** come from the original's own code. The game fills an information window that is never shown, and the panel reads its text. Weapon statistics therefore include skills and mods exactly as the original shows them.
+- **Healing** calls the functions of the original's health screen on a hidden copy of it, so the medicine skill and the number of medkits count as usual.
+- **Pictures** are read from the player's own game files, two at most per frame, and kept in memory. Icons are see-through where the original draws them so. Nothing is stored or shipped.
+- **Notes are read-only.** The panel window never takes focus, so it cannot have a keyboard. Notes can still be written in the original menu.
+
 ### When the panel may only look
 
 Commands are refused when the original would not let the player do the same: no player, dead, in a conversation, a menu or modal window open, or `RestrictInput()` true (cutscenes, paralysis). The panel dims and says why.
@@ -104,8 +122,12 @@ deusex --game <dir> --frames 90 --at "10:panel show 0" --at "20:panel give DeusE
        --at "40:panel belt 1" --at "80:panel dump" 01_NYC_UNATCOIsland
 ```
 
+`panel save <dir>` writes the snapshots and pictures to files, and `panel cost` prints the time that the panel took on the game thread since the last `panel cost`. On Android the lines go into `OpenDE/debug_cmd.txt`, and the answer to `logcat`. The activity's `map` extra opens a map directly.
+
+Measured on a desktop machine, on Liberty Island with a full belt, each tab costs 0.02 ms per frame on average and 0.3 ms at worst. That covers the game thread only. The time Android needs to draw the views has to be measured on the handheld.
+
 ## Risks
 
 - **Focus.** If a system update gives focus to the panel after all, the gamepad stops working. Only the real device can show this.
 - **Mods.** Snapshots read variables by name. A missing one gives an empty value and not a crash, but a mod that changes how inventory works could make an action behave differently.
-- **Upstream merges.** `main.cc` calls the panel in five places. Everything else is in new files.
+- **Upstream merges.** `main.cc` calls the panel in a few places. Everything else is in new files.
