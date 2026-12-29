@@ -22,6 +22,8 @@
 #ifdef OPENDEX_HAS_DXLAUNCHER
 #include "launcher/opende_launcher.h"
 #endif
+#include "panel/bridge.h"
+#include "panel/host.h"
 #include "render/lighting.h"
 #include "render/scene_renderer.h"
 
@@ -1006,6 +1008,7 @@ namespace {
                 dx::config::useMod(mod);
             }
             dx::engine::initialize(root.string(), options.ini, options.userIni);
+            panel::connectBridge();
             dx::audio::initialize();
             dx::audio::setLightRandom(dx::lightRandomBase);
             renderer = std::make_unique<dx::SceneRenderer>();
@@ -1209,6 +1212,7 @@ namespace {
             if (loading || world) {
                 dx::savegame::selectLevel(target);
             }
+            panel::host().beginMapChange();
             dx::extension::reset();
             renderer->flushLevel();
             std::vector<std::pair<std::string, std::string>> previousTravelInfo;
@@ -2528,6 +2532,8 @@ namespace {
                 if (world) {
                     world->profDetail = rest == "1";
                 }
+            } else if (verb == "panel") {
+                panel::debugCommand(world ? world->player() : nullptr, rest);
             } else if (verb == "vmprof") {
                 dx::vm::startProfile(std::clamp(std::atoi(rest.c_str()), 1, 600));
             } else if (verb == "perfhud") {
@@ -2969,6 +2975,7 @@ namespace {
                 uint64_t tExt0 = SDL_GetPerformanceCounter();
                 dx::extension::tick(delta);
                 lastExtMs = static_cast<float>(static_cast<double>(SDL_GetPerformanceCounter() - tExt0) / perfFreqMs);
+                panel::host().tick(world ? world->player() : nullptr, static_cast<double>(SDL_GetTicks()) / 1000.0);
 #ifdef __ANDROID__
                 {
                     bool wantTextInput = !lastInputWasGamepad && dx::extension::isEditFocused();

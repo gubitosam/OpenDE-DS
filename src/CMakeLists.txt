@@ -15,6 +15,11 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   list(APPEND DEUSEX_WARNINGS -Wno-double-promotion -Wno-unneeded-internal-declaration -Wno-unused-but-set-variable)
 endif()
 
+option(WARNINGS_AS_ERRORS "Fail the build on compiler warnings" ON)
+if(NOT WARNINGS_AS_ERRORS)
+  list(REMOVE_ITEM DEUSEX_WARNINGS -Werror)
+endif()
+
 # Sanitizers
 set(SANITIZER "none" CACHE STRING "Sanitizer to build with: none, asan, tsan")
 set_property(CACHE SANITIZER PROPERTY STRINGS none asan tsan)
@@ -49,6 +54,11 @@ add_library(dx-render STATIC ${DX_RENDER_SOURCES})
 target_include_directories(dx-render PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(dx-render PUBLIC dx-engine glad stb_image)
 
+file(GLOB DX_PANEL_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/panel/*.cc)
+add_library(dx-panel STATIC ${DX_PANEL_SOURCES})
+target_include_directories(dx-panel PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(dx-panel PUBLIC dx-engine)
+
 file(GLOB DX_GAME_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/game/*.cc)
 if(ANDROID)
   file(GLOB DXL_CORE_SOURCES CONFIGURE_DEPENDS
@@ -71,10 +81,10 @@ if(ANDROID)
   set_target_properties(deusex PROPERTIES OUTPUT_NAME "main")
   target_compile_definitions(deusex PRIVATE OPENDEX_HAS_DXLAUNCHER=1)
   target_include_directories(deusex SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/vendor/xz/src/liblzma/api)
-  target_link_libraries(deusex PRIVATE dx-render dxl-ui SDL3::SDL3 android log atomic liblzma z)
+  target_link_libraries(deusex PRIVATE dx-render dx-panel dxl-ui SDL3::SDL3 android log atomic liblzma z)
 else()
   add_executable(deusex ${DX_GAME_SOURCES})
-  target_link_libraries(deusex PRIVATE dx-render SDL3::SDL3-static)
+  target_link_libraries(deusex PRIVATE dx-render dx-panel SDL3::SDL3-static)
 endif()
 if(EMSCRIPTEN)
   set(DX_WEB_EXCLUDE *.dll *.exe IpDrv.* IpServer.* D3DDrv.int Galaxy.int GlideDrv.int MeTaLDrv.int
@@ -101,7 +111,7 @@ else()
   target_compile_definitions(deusex PRIVATE DEUSEX_GAME_DATA="${DEUSEX_GAME_DATA}")
 endif()
 
-set(DX_TARGETS dx-engine dx-render deusex)
+set(DX_TARGETS dx-engine dx-render dx-panel deusex)
 
 file(GLOB DX_COMPILER_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/compiler/*.cc)
 add_library(dx-compiler STATIC ${DX_COMPILER_SOURCES})

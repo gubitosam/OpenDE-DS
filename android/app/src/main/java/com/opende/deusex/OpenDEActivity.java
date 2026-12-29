@@ -8,6 +8,8 @@ import android.os.Bundle;
 import android.view.Display;
 import android.view.Surface;
 
+import com.opende.deusex.panel.SecondScreen;
+
 import org.libsdl.app.SDLActivity;
 
 import java.io.File;
@@ -20,6 +22,7 @@ public class OpenDEActivity extends SDLActivity {
     public static final String EXTRA_LAUNCHER_FONTS = "launcher_fonts";
 
     private static volatile AndroidBridge sBridge;
+    private SecondScreen secondScreen;
 
     @Override
     protected String[] getLibraries() {
@@ -81,6 +84,23 @@ public class OpenDEActivity extends SDLActivity {
         OverlayInstaller.ensureInstalled(this);
         sBridge = new AndroidBridge(this);
         super.onCreate(savedInstanceState);
+        secondScreen = new SecondScreen(this);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (secondScreen != null) {
+            secondScreen.onStart();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        if (secondScreen != null) {
+            secondScreen.onStop();
+        }
+        super.onStop();
     }
 
     @Override

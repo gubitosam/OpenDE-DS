@@ -5,6 +5,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -36,9 +37,9 @@ import java.util.regex.Pattern;
  * Updates only install over the existing app when signed with the same key as the installed build.
  */
 final class UpdateChecker {
-    static final String REPO = "JMAccorsi/OpenDE-Android";
+    static final String REPO = "gubitosam/OpenDE-DS";
     static final String RELEASES_PAGE = "https://github.com/" + REPO + "/releases";
-    static final String ACTION_INSTALL_STATUS = "com.opende.deusex.UPDATE_INSTALL_STATUS";
+    static final String ACTION_INSTALL_STATUS = "com.opende.ds.UPDATE_INSTALL_STATUS";
 
     private static final String API_URL = "https://api.github.com/repos/" + REPO + "/releases?per_page=15";
     private static final long AUTO_CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L;
@@ -312,6 +313,11 @@ final class UpdateChecker {
 
     /** Streams the APK into a PackageInstaller session; the result arrives via ACTION_INSTALL_STATUS. */
     static void install(Activity activity, File apk) throws IOException {
+        // An upstream OpenDE build has another package name. Never hand one to the installer.
+        PackageInfo info = activity.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+        if (info == null || !activity.getPackageName().equals(info.packageName)) {
+            throw new IOException("not an OpenDE-DS package");
+        }
         PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(activity.getPackageName());
@@ -337,7 +343,7 @@ final class UpdateChecker {
         conn.setConnectTimeout(10000);
         conn.setReadTimeout(20000);
         conn.setInstanceFollowRedirects(true);
-        conn.setRequestProperty("User-Agent", "OpenDE-Android-Updater");
+        conn.setRequestProperty("User-Agent", "OpenDE-DS-Updater");
         conn.setRequestProperty("Accept", "application/vnd.github+json");
         return conn;
     }
