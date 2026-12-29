@@ -11,6 +11,15 @@ final class Settings {
     static final int HUD_AMMO = 4;
     static final int HUD_ACTIVE_ITEMS = 8;
 
+    /** The same numbers as panel::MovedMenu in src/panel/menus.h. */
+    static final int MENU_CHOICES = 1;
+    static final int MENU_PICKUPS = 2;
+    static final int MENU_KEYPADS = 4;
+    static final int MENU_COMPUTERS = 8;
+    static final int MENU_HACKING = 16;
+    static final int MENU_ALL = 31;
+
+    private static final String MOVED_MENUS = "moved_menus";
     private static final String HIDDEN_HUD = "hidden_hud";
     private static final String BRIGHTNESS = "brightness";
     private static final String TAB = "tab";
@@ -27,6 +36,14 @@ final class Settings {
 
     void setHiddenHud(int parts) {
         store.edit().putInt(HIDDEN_HUD, parts).apply();
+    }
+
+    int movedMenus() {
+        return store.getInt(MOVED_MENUS, 0);
+    }
+
+    void setMovedMenus(int menus) {
+        store.edit().putInt(MOVED_MENUS, menus).apply();
     }
 
     /** Percent. */

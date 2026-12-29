@@ -132,7 +132,18 @@ public final class PanelBridge {
         }
     }
 
+    /** Menus of the original to show on the panel instead of the game screen. */
+    static void moveMenus(int menus) {
+        try {
+            nativeMoveMenus(menus);
+        } catch (UnsatisfiedLinkError e) {
+            Log.w(TAG, "native library not loaded yet");
+        }
+    }
+
     private static native void nativeHideHud(int parts);
+
+    private static native void nativeMoveMenus(int menus);
 
     private static native void nativeShowTab(int tab);
 
