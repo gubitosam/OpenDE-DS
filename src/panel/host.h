@@ -2,6 +2,7 @@
 
 #include "panel/command_queue.h"
 #include "panel/game_hud.h"
+#include "panel/menus.h"
 
 #include <atomic>
 #include <cstdint>
@@ -54,6 +55,8 @@ namespace panel {
         void showTab(Tab tab);
         // Parts of the game's HUD to hide while the panel is visible, as HudPart bits.
         void hideHud(uint32_t parts) { hudParts = parts; }
+        // Menus of the original that the panel shows instead of the game screen, as MovedMenu bits.
+        void moveMenus(uint32_t menus) { movedMenus = menus; }
         bool send(std::string_view command, double now) { return commands.push(command, now); }
 
         // Game thread. `player` may be null or any pawn.
@@ -88,6 +91,7 @@ namespace panel {
         std::deque<WantedTexture> wantedTextures;
         CommandQueue commands;
         std::atomic<uint32_t> hudParts { 0 };
+        std::atomic<uint32_t> movedMenus { 0 };
         GameHud gameHud;
         std::atomic<Tab> visibleTab { Tab::Hidden };
         // Set when a panel appears, so that it gets every section even if nothing changed.

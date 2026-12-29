@@ -41,6 +41,7 @@ namespace panel {
         if (visibleTab == Tab::Hidden) {
             // The panel may have slept or gone away. Its parts of the HUD come back.
             gameHud.hide(deusExPlayer(pawn), 0);
+            menus::leaveOutOnGameScreen(nullptr, 0);
             return;
         }
         auto start = std::chrono::steady_clock::now();
@@ -61,9 +62,13 @@ namespace panel {
         dx::UObject* player = deusExPlayer(pawn);
         runCommands(player, now);
         gameHud.hide(player, hudParts);
+        menus::leaveOutOnGameScreen(player, movedMenus);
         if (now >= nextHud) {
             nextHud = now + HudInterval;
             publish("hud", snapshot::hud(player));
+            if (movedMenus != 0 && player) {
+                publish("menu", menus::snapshot(player, movedMenus));
+            }
         }
         if (player && now >= nextTab) {
             nextTab = now + TabInterval;
@@ -135,6 +140,11 @@ namespace panel {
             }
             // Questions are answered however slow the frame was. Only an action can come too late.
             if (answer(player, command) || now - command.time > MaxCommandAge) {
+                continue;
+            }
+            // A menu that moved to the panel takes commands while it is open. All else is refused then.
+            if (player && movedMenus != 0 && menus::perform(player, movedMenus, command)) {
+                nextHud = 0;
                 continue;
             }
             // Checked for each command, because the one before may have opened a menu.

@@ -3,6 +3,7 @@
 #include "core/vm.h"
 #include "engine/actor.h"
 #include "engine/console.h"
+#include "engine/input.h"
 #include "engine/world.h"
 #include "extension/extension.h"
 #include "panel/bridge.h"
@@ -550,4 +551,174 @@ TEST_CASE("panel shows worn gear with its charge", "[data][panel]")
     game.run(10);
     INFO(game.sections["hud"]);
     CHECK(game.shows("hud", "\"charge\":"));
+}
+
+namespace {
+    struct MenuPlayground : Playground {
+        explicit MenuPlayground(uint32_t moved)
+        {
+            host.moveMenus(moved);
+            frames(2);
+        }
+
+        // Windows need their own tick, which the game loop runs before the panel's.
+        void frames(int count)
+        {
+            for (int i = 0; i < count; i++) {
+                dx::extension::tick(1.0f / 30.0f);
+                run(1);
+            }
+        }
+
+        // The number that a snapshot gives for an item of this type and text.
+        std::string item(const std::string& type, const std::string& text)
+        {
+            const std::string& menu = sections["menu"];
+            size_t at = 0;
+            while ((at = menu.find("{\"type\":\"" + type + "\",\"id\":", at)) != std::string::npos) {
+                size_t end = menu.find("{\"type\":", at + 1);
+                std::string one = menu.substr(at, end == std::string::npos ? std::string::npos : end - at);
+                if (text.empty() || one.find("\"text\":\"" + text + "\"") != std::string::npos) {
+                    size_t number = one.find("\"id\":") + 5;
+                    return one.substr(number, one.find(',', number) - number);
+                }
+                at++;
+            }
+            INFO(menu);
+            FAIL("no " << type << " " << text);
+            return {};
+        }
+
+        void tap(const std::string& verb, const std::string& arguments)
+        {
+            command(verb + " " + arguments);
+            frames(3);
+        }
+
+        dx::UObject* spawn(const char* className)
+        {
+            dx::UClass* found = dx::objects::findClass(className);
+            REQUIRE(found != nullptr);
+            dx::vm::Call call(player, "Spawn");
+            call.obj(found).skip().skip().v(dx::actor::Location(player));
+            dx::UObject* made = panel::script::result<dx::UObject*>(call);
+            REQUIRE(made != nullptr);
+            return made;
+        }
+    };
+}
+
+TEST_CASE("panel shows a moved keypad and its keys enter the code", "[data][panel][menus]")
+{
+    MenuPlayground game(panel::MenuKeypads);
+    dx::UObject* keypad = game.spawn("DeusEx.Keypad1");
+    *const_cast<std::string*>(panel::script::find<std::string>(keypad, "validCode")) = "042";
+    CHECK(game.shows("menu", "\"kind\":\"\""));
+
+    dx::vm::Call(keypad, "Frob").obj(game.player).obj(nullptr).run();
+    game.frames(5);
+    INFO(game.sections["menu"]);
+    REQUIRE(game.shows("menu", "\"kind\":\"keypad\""));
+    CHECK(panel::currentBlock(game.player) == panel::Block::Menu);
+
+    game.tap("press", game.item("button", "0"));
+    game.tap("press", game.item("button", "4"));
+    CHECK_FALSE(game.shows("menu", "GRANTED"));
+    game.tap("press", game.item("button", "2"));
+    INFO(game.sections["menu"]);
+    CHECK(game.shows("menu", "GRANTED"));
+    game.frames(60);
+    CHECK(game.shows("menu", "\"kind\":\"\""));
+    CHECK(panel::currentBlock(game.player) == panel::Block::None);
+}
+
+TEST_CASE("panel closes a moved keypad and leaves others alone", "[data][panel][menus]")
+{
+    MenuPlayground game(panel::MenuKeypads);
+    dx::UObject* keypad = game.spawn("DeusEx.Keypad1");
+    dx::vm::Call(keypad, "Frob").obj(game.player).obj(nullptr).run();
+    game.frames(5);
+    REQUIRE(game.shows("menu", "\"kind\":\"keypad\""));
+
+    SECTION("close")
+    {
+        game.tap("close", "");
+        CHECK(game.shows("menu", "\"kind\":\"\""));
+        CHECK(panel::currentBlock(game.player) == panel::Block::None);
+    }
+    SECTION("not moved any more")
+    {
+        std::string key = game.item("button", "1");
+        game.host.moveMenus(panel::MenuComputers);
+        game.frames(5);
+        CHECK(game.shows("menu", "\"kind\":\"\""));
+        game.tap("press", key);
+        dx::UObject* window = panel::script::object(keypad, "keypadwindow");
+        CHECK(panel::script::string(window, "inputCode").empty());
+    }
+}
+
+TEST_CASE("panel logs in to a moved computer", "[data][panel][menus]")
+{
+    MenuPlayground game(panel::MenuComputers | panel::MenuHacking);
+    dx::UObject* computer = game.spawn("DeusEx.ComputerPersonal");
+    // A new computer first turns itself off.
+    game.frames(90);
+    dx::vm::Call(computer, "Frob").obj(game.player).obj(nullptr).run();
+    game.frames(90);
+    INFO(game.sections["menu"]);
+    REQUIRE(game.shows("menu", "\"kind\":\"computer\""));
+    std::string edit = game.item("edit", "");
+    game.tap("type", edit + " 65");
+    game.tap("type", edit + " 66");
+    CHECK(game.shows("menu", "\"text\":\"AB\""));
+    game.tap("erase", edit);
+    CHECK(game.shows("menu", "\"text\":\"A\""));
+
+    // Hacking is refused without the skill, and works with it, as in the original.
+    dx::UObject* skill = panel::lookup::walk(panel::script::object(panel::script::actor(game.player, "SkillSystem"), "FirstSkill"), "next",
+        [](dx::UObject* one) { return one->isA(dx::Name("SkillComputer")); });
+    REQUIRE(skill != nullptr);
+    CHECK(panel::script::integer(skill, "CurrentLevel") == 0);
+    CHECK_FALSE(game.shows("menu", "\"text\":\"Hack\""));
+    game.tap("close", "");
+    game.integer(skill, "CurrentLevel") = 1;
+    computer = game.spawn("DeusEx.ComputerPersonal");
+    game.frames(90);
+    dx::vm::Call(computer, "Frob").obj(game.player).obj(nullptr).run();
+    game.frames(90);
+    INFO(game.sections["menu"]);
+    game.tap("press", game.item("button", "Hack"));
+    CHECK(game.shows("menu", "Initializing"));
+    game.tap("close", "");
+    game.frames(10);
+    CHECK(panel::currentBlock(game.player) == panel::Block::None);
+}
+
+TEST_CASE("panel offers moved conversation choices and plays the one tapped", "[data][panel][menus]")
+{
+    MenuPlayground game(panel::MenuChoices);
+    // Paul meets the player at the start and offers a choice of weapon.
+    dx::UObject* paul = nullptr;
+    for (dx::UObject* actor : game.world->actors) {
+        if (actor && actor->isA(dx::Name("PaulDenton"))) {
+            paul = actor;
+        }
+    }
+    REQUIRE(paul != nullptr);
+    dx::vm::Call talk(game.player, "StartConversationByName");
+    talk.n("MeetPaul").obj(paul).b(false).b(true);
+    talk.run();
+    for (int i = 0; i < 4000 && !game.shows("menu", "\"kind\":\"choices\""); i++) {
+        game.frames(1);
+        if (i % 30 == 29) {
+            dx::extension::keyEvent(dx::IK_Space, dx::IST_Press, 0);
+            dx::extension::keyEvent(dx::IK_Space, dx::IST_Release, 0);
+        }
+    }
+    INFO(game.sections["menu"]);
+    REQUIRE(game.shows("menu", "\"kind\":\"choices\""));
+    CHECK(panel::currentBlock(game.player) != panel::Block::None);
+    game.tap("press", game.item("button", ""));
+    CHECK(game.shows("menu", "\"kind\":\"\""));
 }

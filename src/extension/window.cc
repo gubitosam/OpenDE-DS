@@ -2119,9 +2119,21 @@ namespace dx::extension {
             return cast<UWindow>(object);
         }
 
+        std::vector<const UObject*>& undrawnWindows()
+        {
+            static std::vector<const UObject*> windows;
+            return windows;
+        }
+
+        bool isUndrawn(const UWindow* window)
+        {
+            const auto& windows = undrawnWindows();
+            return !windows.empty() && std::find(windows.begin(), windows.end(), window) != windows.end();
+        }
+
         void drawTree(UWindow* window, float offsetX, float offsetY)
         {
-            if (!window->visible() || window->destroyed) {
+            if (!window->visible() || window->destroyed || isUndrawn(window)) {
                 return;
             }
             UGC* gc = sharedGC();
@@ -3790,6 +3802,11 @@ namespace dx::extension {
     void render(Canvas2D& canvas)
     {
         drawRoot(canvas);
+    }
+
+    void setUndrawnWindows(std::vector<const UObject*> windows)
+    {
+        undrawnWindows() = std::move(windows);
     }
 
     bool keyEvent(uint8_t key, uint8_t action, float delta)

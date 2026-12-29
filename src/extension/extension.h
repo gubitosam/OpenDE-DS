@@ -7,6 +7,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace dx {
     class UObject;
@@ -69,6 +70,9 @@ namespace dx {
         bool isEditFocused();
         bool keypadScreenRect(float& outX, float& outY, float& outW, float& outH);
         bool closeKeypad();
+        // Windows to leave out when drawing. They stay alive and keep working. The second screen
+        // uses this for menus that it shows itself. The pointers are compared, never followed.
+        void setUndrawnWindows(std::vector<const UObject*> windows);
 
         void setViewportSize(float width, float height);
         void setUIScale(float scale);
