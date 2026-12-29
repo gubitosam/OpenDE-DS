@@ -15,6 +15,11 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   list(APPEND DEUSEX_WARNINGS -Wno-double-promotion -Wno-unneeded-internal-declaration -Wno-unused-but-set-variable)
 endif()
 
+option(WARNINGS_AS_ERRORS "Fail the build on compiler warnings" ON)
+if(NOT WARNINGS_AS_ERRORS)
+  list(REMOVE_ITEM DEUSEX_WARNINGS -Werror)
+endif()
+
 # Sanitizers
 set(SANITIZER "none" CACHE STRING "Sanitizer to build with: none, asan, tsan")
 set_property(CACHE SANITIZER PROPERTY STRINGS none asan tsan)

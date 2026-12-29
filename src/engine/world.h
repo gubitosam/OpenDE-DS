@@ -118,10 +118,10 @@ namespace dx {
         static inline bool proveDestroyRelations = false;
         static inline bool blockDestroyRelations = false;
         static inline bool trackDestroyRelations = false;
+#endif
         static inline bool skipUnreferencedScrub = false;
         static inline bool filterImmortalRefs = false;
         static inline bool fastDecalAndClean = false;
-#endif
         static inline bool fastTick = false;
 
         ULevel* level = nullptr;
