@@ -82,12 +82,16 @@ public final class PanelBridge {
             String text = new String(entry.getValue(), StandardCharsets.UTF_8);
             int space = text.indexOf(' ');
             try {
-                epoch = Long.parseLong(text.substring(0, space));
+                long newEpoch = Long.parseLong(text.substring(0, space));
+                if (newEpoch != epoch) {
+                    epoch = newEpoch;
+                    // Requests made for the last map are lost, also if the panel slept while it changed.
+                    Textures.forgetRequests();
+                    Fonts.forgetRequests();
+                }
                 JSONObject data = new JSONObject(text.substring(space + 1));
                 if (entry.getKey().equals("loading")) {
                     LATEST.clear();
-                    Textures.forgetRequests();
-                    Fonts.forgetRequests();
                     if (listener != null) {
                         listener.onLoading();
                     }
@@ -102,6 +106,11 @@ public final class PanelBridge {
                 Log.e(TAG, "cannot show section " + entry.getKey(), e);
             }
         }
+    }
+
+    /** False until the game has sent something. Commands before that would be dropped. */
+    static boolean connected() {
+        return epoch != 0;
     }
 
     static void setListener(Listener newListener) {

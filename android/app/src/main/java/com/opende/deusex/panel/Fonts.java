@@ -72,7 +72,7 @@ final class Fonts {
     }
 
     private static void ask(String font) {
-        if (!ASKED.contains(font) && PanelBridge.send("font " + font)) {
+        if (PanelBridge.connected() && !ASKED.contains(font) && PanelBridge.send("font " + font)) {
             ASKED.add(font);
         }
     }
@@ -89,26 +89,32 @@ final class Fonts {
     }
 
     static void receive(String font, byte[] file) {
-        Typeface typeface = file.length == 0 ? null : load(font, file);
-        MAIN.post(() -> {
-            List<Runnable> waiting = WAITING.remove(font);
-            if (typeface == null) {
-                MISSING.add(font);
-                return;
+        // Writing a file must not hold up the game.
+        new Thread(() -> {
+            Typeface typeface = file.length == 0 ? null : load(font, file);
+            MAIN.post(() -> ready(font, typeface));
+        }, "panel-font").start();
+    }
+
+    private static void ready(String font, Typeface typeface) {
+        List<Runnable> waiting = WAITING.remove(font);
+        if (typeface == null) {
+            MISSING.add(font);
+            return;
+        }
+        READY.put(font, typeface);
+        if (waiting != null) {
+            for (Runnable then : waiting) {
+                then.run();
             }
-            READY.put(font, typeface);
-            if (waiting != null) {
-                for (Runnable then : waiting) {
-                    then.run();
-                }
-            }
-        });
+        }
     }
 
     private static Typeface load(String font, byte[] file) {
         File target = new File(folder, font + ".ttf");
         try {
-            if (!folder.isDirectory() && !folder.mkdirs()) {
+            // Fonts are loaded side by side, so another one may have made the folder in between.
+            if (!folder.isDirectory() && !folder.mkdirs() && !folder.isDirectory()) {
                 return null;
             }
             try (FileOutputStream out = new FileOutputStream(target)) {

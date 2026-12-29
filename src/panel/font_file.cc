@@ -15,25 +15,39 @@ namespace panel {
     namespace {
         class Bytes {
         public:
-            void u8(int value) { data.push_back(static_cast<uint8_t>(value)); }
+            void u8(int value)
+            {
+                data.push_back(static_cast<uint8_t>(value));
+            }
+
             void u16(int value)
             {
                 u8((value >> 8) & 255);
                 u8(value & 255);
             }
+
             void u32(uint32_t value)
             {
                 u16(static_cast<int>(value >> 16));
                 u16(static_cast<int>(value & 65535));
             }
-            void append(const std::vector<uint8_t>& more) { data.insert(data.end(), more.begin(), more.end()); }
+
+            void append(const std::vector<uint8_t>& more)
+            {
+                data.insert(data.end(), more.begin(), more.end());
+            }
+
             void align()
             {
                 while (data.size() % 4 != 0) {
                     data.push_back(0);
                 }
             }
-            size_t size() const { return data.size(); }
+
+            size_t size() const
+            {
+                return data.size();
+            }
 
             std::vector<uint8_t> data;
         };
