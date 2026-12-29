@@ -20,6 +20,8 @@ public class OpenDEActivity extends SDLActivity {
     public static final String EXTRA_MOD_ID = "mod_id";
     public static final String EXTRA_GAME_ROOT = "game_root";
     public static final String EXTRA_LAUNCHER_FONTS = "launcher_fonts";
+    /** Opens a map directly, without the launcher. For testing. */
+    public static final String EXTRA_MAP = "map";
 
     private static volatile AndroidBridge sBridge;
     private SecondScreen secondScreen;
@@ -75,6 +77,10 @@ public class OpenDEActivity extends SDLActivity {
         if (modId != null && !modId.trim().isEmpty()) {
             args.add("--mod");
             args.add(modId.trim());
+        }
+        String map = intent != null ? intent.getStringExtra(EXTRA_MAP) : null;
+        if (map != null && !map.trim().isEmpty() && !map.startsWith("-")) {
+            args.add(map.trim());
         }
         return args.toArray(new String[0]);
     }

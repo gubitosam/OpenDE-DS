@@ -3,10 +3,13 @@ package com.opende.deusex.panel;
 import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.TextView;
 
 /** Colours, sizes and small view helpers shared by every tab. */
@@ -59,6 +62,30 @@ final class Ui {
         view.setText(title);
         view.setGravity(Gravity.CENTER_VERTICAL);
         return view;
+    }
+
+    static TextView button(Context context, String label, Runnable action) {
+        TextView view = text(context, 26, TEXT);
+        view.setText(label);
+        view.setGravity(Gravity.CENTER);
+        view.setMinHeight(px(76));
+        view.setPadding(px(24), px(8), px(24), px(8));
+        view.setBackground(pressable(SURFACE_HIGH, LINE, 10));
+        view.setOnClickListener(v -> action.run());
+        return view;
+    }
+
+    static void enable(View view, boolean enabled) {
+        view.setEnabled(enabled);
+        view.setAlpha(enabled ? 1 : 0.4f);
+    }
+
+    /** A box that lights up under the finger. */
+    static Drawable pressable(int fill, int line, float radius) {
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[] {android.R.attr.state_pressed}, box(LINE, ACCENT, radius));
+        states.addState(new int[0], box(fill, line, radius));
+        return states;
     }
 
     static GradientDrawable box(int fill, int line, float radius) {

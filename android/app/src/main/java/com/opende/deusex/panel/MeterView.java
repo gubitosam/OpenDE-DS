@@ -12,7 +12,7 @@ import java.util.Locale;
 final class MeterView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final String title;
-    private final int color;
+    private int color;
     private float value;
     private float max = 100;
 
@@ -21,6 +21,13 @@ final class MeterView extends View {
         this.title = title;
         this.color = color;
         paint.setTypeface(Typeface.DEFAULT_BOLD);
+    }
+
+    void setColor(int newColor) {
+        if (color != newColor) {
+            color = newColor;
+            invalidate();
+        }
     }
 
     void show(float newValue, float newMax) {
@@ -47,7 +54,7 @@ final class MeterView extends View {
         canvas.drawRoundRect(0, top, getWidth(), getHeight(), radius, radius, paint);
         float share = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
         if (share > 0) {
-            paint.setColor(share < 0.2f ? Ui.BAD : color);
+            paint.setColor(color);
             canvas.drawRoundRect(0, top, Math.max(2 * radius, getWidth() * share), getHeight(), radius, radius, paint);
         }
     }
