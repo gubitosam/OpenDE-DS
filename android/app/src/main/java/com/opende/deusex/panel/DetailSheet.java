@@ -180,11 +180,6 @@ final class DetailSheet extends FrameLayout {
                 JSONObject weapon = fits.optJSONObject(i);
                 add(row(), "Fit to " + weapon.optString("name"), "mod " + id + " " + weapon.optLong("id"));
             }
-            if (fits.length() == 0) {
-                TextView none = Ui.text(getContext(), 3, Ui.TEXT_DIM);
-                none.setText("You carry no weapon that can take this.");
-                lines.addView(none);
-            }
         }
     }
 

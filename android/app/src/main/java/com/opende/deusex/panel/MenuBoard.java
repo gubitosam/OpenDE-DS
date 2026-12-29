@@ -106,10 +106,10 @@ final class MenuBoard extends LinearLayout {
         top.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = Ui.heading(getContext(), title(kind));
         top.addView(title, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        top.addView(Ui.button(getContext(), "Close", () -> PanelBridge.send("close")));
         if (!choices) {
-            top.addView(Ui.button(getContext(), "Close", () -> PanelBridge.send("close")));
+            addView(top, new LayoutParams(LayoutParams.MATCH_PARENT, Ui.px(84)));
         }
-        addView(top, new LayoutParams(LayoutParams.MATCH_PARENT, Ui.px(84)));
 
         List<JSONObject> main = new ArrayList<>();
         List<JSONObject> side = new ArrayList<>();
@@ -150,12 +150,10 @@ final class MenuBoard extends LinearLayout {
 
     private static String title(String kind) {
         switch (kind) {
-            case "choices":
-                return "Your answer";
             case "keypad":
                 return "Keypad";
             case "security":
-                return "Security. Cameras are on the game screen.";
+                return "Security";
             default:
                 return "Computer";
         }

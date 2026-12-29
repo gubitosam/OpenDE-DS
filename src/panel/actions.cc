@@ -7,6 +7,7 @@
 #include "panel/script_access.h"
 
 #include <string_view>
+#include <vector>
 
 namespace panel::actions {
     namespace {
@@ -306,6 +307,34 @@ namespace panel::actions {
             { "heal", heal },
             { "skillup", upgradeSkill },
         };
+    }
+
+    // PersonaScreenInventory.CreateInventoryButtons
+    void placeNewItems(dx::UObject* player)
+    {
+        auto placed = [](dx::UObject* item) { return script::integer(item, "invPosX") >= 0 && script::integer(item, "invPosY") >= 0; };
+        std::vector<dx::UObject*> all;
+        std::vector<dx::UObject*> waiting;
+        lookup::walk(script::object(player, "Inventory"), "Inventory", [&](dx::UObject* item) {
+            if (script::flag(item, "bDisplayableInv")) {
+                (placed(item) ? all : waiting).push_back(item);
+            }
+            return false;
+        });
+        if (waiting.empty()) {
+            return;
+        }
+        // The game's table of taken cells is made anew first, as the original does.
+        script::callVoid(player, "ClearInventorySlots");
+        for (dx::UObject* item : all) {
+            dx::vm::Call take(player, "SetInvSlots");
+            if (take.valid()) {
+                take.obj(item).i(1).run();
+            }
+        }
+        for (dx::UObject* item : waiting) {
+            callWith(player, "FindInventorySlot", item);
+        }
     }
 
     bool perform(dx::UObject* player, const Command& command)

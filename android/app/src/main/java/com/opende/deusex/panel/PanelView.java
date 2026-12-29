@@ -19,12 +19,12 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
     private final Settings settings;
     private final MenuBoard board;
     private final PickupBar pickups;
+    private final TypingBoard typing;
     /** Black, over everything: see-through for the brightness, solid for the dark panel. */
     private final View shade;
     private boolean attached;
     private boolean dark;
     private final LinearLayout content;
-    private final TextView status;
     private final TextView waiting;
     private final FrameLayout pages;
     private final DetailSheet sheet;
@@ -55,9 +55,6 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
             bar.addView(buttons[i], params);
         }
         content.addView(bar);
-        status = Ui.text(context, 2, Ui.WARN);
-        status.setGravity(Gravity.CENTER);
-        content.addView(status, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.px(28)));
 
         sheet = new DetailSheet(context);
         tabs = new Tab[] {
@@ -74,7 +71,9 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
             pages.addView(tab.view());
         }
         pages.addView(sheet);
-        content.addView(pages, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
+        LinearLayout.LayoutParams pageParams = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1);
+        pageParams.topMargin = Ui.px(12);
+        content.addView(pages, pageParams);
         addView(content);
 
         board = new MenuBoard(context);
@@ -84,10 +83,14 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
         pickupParams.bottomMargin = Ui.px(170);
         addView(pickups, pickupParams);
 
-        waiting = Ui.heading(context, "");
+        waiting = Ui.heading(context, "OpenDE-DS");
         waiting.setGravity(Gravity.CENTER);
         addView(waiting);
-        showWaiting("OpenDE-DS\n\nThe panel starts with the game.");
+        showWaiting();
+
+        // Over the waiting message too, because the launcher and the title menu ask for text.
+        typing = new TypingBoard(context);
+        addView(typing, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
         shade = new View(context);
         shade.setBackgroundColor(0xff000000);
@@ -128,8 +131,15 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
         pickups.show(null);
     }
 
+    /** For the launcher, which runs before the game can report anything. False while the panel is dark. */
+    boolean showKeyboard(boolean wanted) {
+        typing.showForLauncher(wanted && !dark);
+        return !dark;
+    }
+
     void detachFromGame() {
         closeMenus();
+        typing.close();
         attached = false;
         PanelBridge.setListener(null);
         PanelBridge.showTab(PanelBridge.TAB_HIDDEN);
@@ -144,6 +154,10 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
             if (latest != null) {
                 onSection(tab.section(), latest);
             }
+        }
+        JSONObject field = PanelBridge.latest("keyboard");
+        if (field != null) {
+            typing.show(field);
         }
         select(Math.max(0, Math.min(settings.tab(), tabs.length - 1)));
     }
@@ -162,13 +176,18 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
     public void onLoading() {
         sheet.close();
         closeMenus();
-        showWaiting("Loading...");
+        typing.close();
+        showWaiting();
     }
 
     @Override
     public void onSection(String section, JSONObject data) {
         if (section.equals("info")) {
             sheet.showInfo(data);
+            return;
+        }
+        if (section.equals("keyboard")) {
+            typing.show(data);
             return;
         }
         if (section.equals("menu")) {
@@ -195,34 +214,17 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
     private boolean showState(String blocked) {
         if (blocked.equals("none")) {
             closeMenus();
-            showWaiting("OpenDE-DS\n\nWaiting for a game to start.");
+            showWaiting();
             return false;
         }
         waiting.setVisibility(View.GONE);
         content.setVisibility(View.VISIBLE);
         pages.setAlpha(blocked.isEmpty() ? 1 : 0.55f);
-        status.setText(blockedText(blocked));
         return true;
     }
 
-    private void showWaiting(String message) {
+    private void showWaiting() {
         content.setVisibility(View.GONE);
-        waiting.setText(message);
         waiting.setVisibility(View.VISIBLE);
-    }
-
-    private static String blockedText(String blocked) {
-        switch (blocked) {
-            case "dead":
-                return "You are dead";
-            case "talk":
-                return "In conversation. You can look, but not change anything.";
-            case "menu":
-                return "A menu is open on the game screen. You can look, but not change anything.";
-            case "locked":
-                return "No control right now";
-            default:
-                return "";
-        }
     }
 }

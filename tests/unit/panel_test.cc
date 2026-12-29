@@ -218,11 +218,12 @@ TEST_CASE("panel host without a player reports that and performs nothing", "[pan
     CHECK(host.send("1 belt 1", 1));
     host.tick(nullptr, 1);
     CHECK(sections["hud"] == "1 {\"blocked\":\"none\"}");
+    CHECK(sections["keyboard"] == "1 {\"id\":-1}");
     host.tick(nullptr, 2);
-    CHECK(sent == 1);
+    CHECK(sent == 2);
     host.showTab(panel::Tab::Hidden);
     host.tick(nullptr, 3);
-    CHECK(sent == 1);
+    CHECK(sent == 2);
 }
 
 TEST_CASE("panel HUD snapshot follows health and energy", "[data][panel]")
@@ -396,6 +397,84 @@ TEST_CASE("panel moves items in the grid only where they fit", "[data][panel]")
     game.act("move", ammo, " 0 5");
     CHECK(panel::script::integer(ammo, "invPosX") == -1);
     CHECK(tableIsRight());
+}
+
+TEST_CASE("panel gives starting items their place in the grid", "[data][panel]")
+{
+    Playground game;
+    dx::UObject* pistol = game.carried("WeaponPistol");
+    dx::UObject* rifle = game.carried("WeaponAssaultGun");
+    dx::UObject* kit = game.carried("MedKit");
+    // As at the start of a game: carried, but never placed.
+    for (dx::UObject* item : { pistol, rifle }) {
+        dx::vm::Call(game.player, "RemoveItemFromSlot").obj(item).run();
+        REQUIRE(panel::script::integer(item, "invPosX") == -1);
+    }
+    int32_t kitX = panel::script::integer(kit, "invPosX");
+    int32_t kitY = panel::script::integer(kit, "invPosY");
+
+    game.host.showTab(panel::Tab::Inventory);
+    game.run(10);
+    CHECK(game.shows("inventory", "\"name\":\"Pistol\""));
+    CHECK(game.shows("inventory", "\"name\":\"Assault Rifle\""));
+    CHECK(panel::script::integer(kit, "invPosX") == kitX);
+    CHECK(panel::script::integer(kit, "invPosY") == kitY);
+
+    // Nobody shares a cell, and the game's table agrees.
+    int cells = 0;
+    int taken = 0;
+    panel::lookup::walk(panel::script::object(game.player, "Inventory"), "Inventory", [&cells](dx::UObject* item) {
+        if (panel::script::integer(item, "invPosX") >= 0) {
+            cells += panel::script::integer(item, "invSlotsX") * panel::script::integer(item, "invSlotsY");
+        }
+        return false;
+    });
+    for (int32_t i = 0; i < 30; i++) {
+        taken += panel::script::byte(game.player, "invSlots", i);
+    }
+    CHECK(cells == taken);
+}
+
+TEST_CASE("panel keyboard types into a menu of the game screen", "[data][panel][menus]")
+{
+    Playground game;
+    game.run(5);
+    CHECK(game.shows("keyboard", "\"id\":-1"));
+    dx::UObject* root = dx::extension::rootWindow();
+    dx::vm::Call open(root, "InvokeMenuScreen");
+    REQUIRE(open.valid());
+    dx::UObject* screen = panel::script::result<dx::UObject*>(open.obj(dx::objects::findClass("DeusEx.MenuScreenNewGame")));
+    REQUIRE(screen != nullptr);
+    game.run(5);
+    dx::UObject* name = panel::script::object(screen, "editName");
+    REQUIRE(name != nullptr);
+    std::string id = std::to_string(name->handle);
+    CHECK(game.shows("keyboard", "\"id\":" + id));
+
+    auto text = [name] { return panel::script::callString(name, "GetText"); };
+    std::string before = text();
+    for (int i = 0; i < 40; i++) {
+        game.command("kberase " + id);
+        game.run(1);
+    }
+    CHECK(text().empty());
+    for (char character : std::string("Mi 7#")) {
+        game.command("kbtype " + id + " " + std::to_string(static_cast<int>(character)));
+        game.run(1);
+    }
+    // The field's own filter lets no # through.
+    CHECK(text() == "Mi 7");
+    CHECK(game.shows("keyboard", "\"text\":\"Mi 7\""));
+    // For another field, or outside ASCII: nothing.
+    game.command("kbtype 1 65");
+    game.command("kbtype " + id + " 321");
+    game.run(2);
+    CHECK(text() == "Mi 7");
+
+    CHECK(game.host.takesKeyboard());
+    game.host.showTab(panel::Tab::Hidden);
+    CHECK_FALSE(game.host.takesKeyboard());
+    panel::script::callVoid(root, "ClearWindowStack");
 }
 
 TEST_CASE("panel assigns belt slots but never the key ring's", "[data][panel]")

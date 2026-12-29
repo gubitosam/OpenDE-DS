@@ -94,6 +94,11 @@ public class OpenDEActivity extends SDLActivity {
     }
 
     @Override
+    protected boolean onTextInput(boolean wanted) {
+        return secondScreen != null && secondScreen.onTextInput(wanted);
+    }
+
+    @Override
     protected void onStart() {
         super.onStart();
         if (secondScreen != null) {

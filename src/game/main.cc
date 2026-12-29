@@ -1697,8 +1697,7 @@ namespace {
                     dx::extension::mouseButton(dx::IK_LeftMouse, true);
 #ifdef __ANDROID__
                     if (dx::extension::isEditFocused()) {
-                        SDL_StartTextInput(window);
-                        textInputRequested = true;
+                        startTextInput();
                     }
 #endif
                 } else if (event.type == SDL_EVENT_FINGER_MOTION && hasMenuFinger && fid == menuFinger) {
@@ -2979,12 +2978,11 @@ namespace {
 #ifdef __ANDROID__
                 {
                     bool wantTextInput = !lastInputWasGamepad && dx::extension::isEditFocused();
-                    if (wantTextInput != textInputRequested) {
-                        textInputRequested = wantTextInput;
+                    if (wantTextInput != textInputRequested || (wantTextInput && textInputOnPanel != panel::host().takesKeyboard())) {
+                        SDL_StopTextInput(window);
+                        textInputRequested = false;
                         if (wantTextInput) {
-                            SDL_StartTextInput(window);
-                        } else {
-                            SDL_StopTextInput(window);
+                            startTextInput();
                         }
                     }
                 }
@@ -3218,6 +3216,21 @@ namespace {
         bool hasMenuFinger = false;
         SDL_FingerID menuFinger = 0;
         bool textInputRequested = false;
+        bool textInputOnPanel = false;
+
+        // Text from a real keyboard always arrives. Android's own keyboard stays closed while the
+        // second screen shows one.
+        void startTextInput()
+        {
+            textInputOnPanel = panel::host().takesKeyboard();
+            if (textInputOnPanel) {
+                panel::host().requestKeyboard();
+                SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");
+            }
+            SDL_StartTextInput(window);
+            SDL_ResetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD);
+            textInputRequested = true;
+        }
         bool lastInputWasGamepad = false;
         bool touchCompassOpensImages = false;
         game::TouchOverlayManager touchOverlay;

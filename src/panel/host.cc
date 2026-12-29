@@ -4,6 +4,7 @@
 #include "engine/resources.h"
 #include "panel/actions.h"
 #include "panel/font_file.h"
+#include "panel/keyboard.h"
 #include "panel/player_state.h"
 #include "panel/snapshot.h"
 
@@ -42,7 +43,7 @@ namespace panel {
         if (visibleTab == Tab::Hidden) {
             // The panel may have slept or gone away. Its parts of the HUD come back.
             gameHud.hide(deusExPlayer(pawn), 0);
-            menus::leaveOutOnGameScreen(nullptr, 0);
+            menus::leaveOutOnGameScreen(nullptr, 0, nullptr);
             return;
         }
         auto start = std::chrono::steady_clock::now();
@@ -63,10 +64,11 @@ namespace panel {
         dx::UObject* player = deusExPlayer(pawn);
         runCommands(player, now);
         gameHud.hide(player, hudParts);
-        menus::leaveOutOnGameScreen(player, movedMenus);
+        menus::leaveOutOnGameScreen(player, movedMenus, keyboard::gamepadKeyboard());
         if (now >= nextHud) {
             nextHud = now + HudInterval;
             publish("hud", snapshot::hud(player));
+            publish("keyboard", keyboard::snapshot(player, movedMenus, keyboardRequests));
             if (movedMenus != 0 && player) {
                 publish("menu", menus::snapshot(player, movedMenus));
             }
@@ -74,6 +76,11 @@ namespace panel {
         if (player && now >= nextTab) {
             nextTab = now + TabInterval;
             Tab tab = visibleTab;
+            // Not under an open menu, which may be the original's inventory with an item in its hand.
+            Block block = currentBlock(player);
+            if (tab == Tab::Inventory && block != Block::Menu && block != Block::Dead) {
+                actions::placeNewItems(player);
+            }
             for (const TabSection& section : TabSections) {
                 if (section.tab == tab) {
                     publish(section.section, section.build(player));
@@ -149,6 +156,10 @@ namespace panel {
             }
             // Questions are answered however slow the frame was. Only an action can come too late.
             if (answer(player, command) || now - command.time > MaxCommandAge) {
+                continue;
+            }
+            if (keyboard::perform(command)) {
+                nextHud = 0;
                 continue;
             }
             // A menu that moved to the panel takes commands while it is open. All else is refused then.
