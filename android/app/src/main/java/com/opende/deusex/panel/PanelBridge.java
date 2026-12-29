@@ -65,6 +65,12 @@ public final class PanelBridge {
         Textures.receive(new String(path, StandardCharsets.UTF_8), width, height, rgba);
     }
 
+    /** Called from native code on the game thread. No bytes means there is no such font. */
+    @SuppressWarnings("unused")
+    public static void onFont(byte[] path, byte[] file) {
+        Fonts.receive(new String(path, StandardCharsets.UTF_8), file);
+    }
+
     private static void deliver() {
         Map<String, byte[]> batch;
         synchronized (PENDING) {
@@ -81,11 +87,13 @@ public final class PanelBridge {
                 if (entry.getKey().equals("loading")) {
                     LATEST.clear();
                     Textures.forgetRequests();
+                    Fonts.forgetRequests();
                     if (listener != null) {
                         listener.onLoading();
                     }
                 } else {
                     LATEST.put(entry.getKey(), data);
+                    Fonts.askAgain();
                     if (listener != null) {
                         listener.onSection(entry.getKey(), data);
                     }

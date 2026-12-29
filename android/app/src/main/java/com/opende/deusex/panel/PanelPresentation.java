@@ -28,8 +28,23 @@ final class PanelPresentation extends Presentation {
                     | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                     | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
-        panel = new PanelView(getContext());
+        Fonts.prepare(getContext());
+        makePanel();
+    }
+
+    private void makePanel() {
+        panel = new PanelView(getContext(), this::makePanelAgain);
         setContentView(panel);
+    }
+
+    /** The player chose other colours in the game. */
+    private void makePanelAgain() {
+        panel.post(() -> {
+            boolean wasAwake = awake;
+            setAwake(false);
+            makePanel();
+            setAwake(wasAwake);
+        });
     }
 
     /** A sleeping display shows nothing, so the game need not produce anything for it. */

@@ -15,6 +15,7 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
 
     private static final int SETTINGS_TAB = 6;
 
+    private final Runnable newTheme;
     private final Settings settings;
     private final MenuBoard board;
     private final PickupBar pickups;
@@ -31,12 +32,14 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
     private final Tab[] tabs;
     private final TextView[] buttons = new TextView[NAMES.length];
 
-    PanelView(Context context) {
+    /** newTheme runs when the colours changed and the panel has to be made again. */
+    PanelView(Context context, Runnable newTheme) {
         super(context);
+        this.newTheme = newTheme;
         settings = new Settings(context);
         Ui.measure(context);
         setBackgroundColor(Ui.BACKGROUND);
-        int margin = Ui.px(24);
+        int margin = Ui.px(20);
         setPadding(margin, margin, margin, margin);
 
         content = new LinearLayout(context);
@@ -45,15 +48,16 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
         for (int i = 0; i < NAMES.length; i++) {
             int index = i;
             buttons[i] = Ui.button(context, NAMES[i], () -> select(index));
-            buttons[i].setPadding(0, 0, 0, 0);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, Ui.px(84), 1);
-            params.setMargins(Ui.px(4), 0, Ui.px(4), 0);
+            buttons[i].setPadding(0, 0, Ui.px(6), 0);
+            // Room by the length of the word, like the original's own row of tabs.
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, Ui.px(84), NAMES[i].length() + 1.6f);
+            params.setMargins(Ui.px(2), 0, Ui.px(2), 0);
             bar.addView(buttons[i], params);
         }
         content.addView(bar);
-        status = Ui.text(context, 22, Ui.WARN);
+        status = Ui.text(context, 2, Ui.WARN);
         status.setGravity(Gravity.CENTER);
-        content.addView(status, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.px(36)));
+        content.addView(status, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Ui.px(28)));
 
         sheet = new DetailSheet(context);
         tabs = new Tab[] {
@@ -80,7 +84,7 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
         pickupParams.bottomMargin = Ui.px(170);
         addView(pickups, pickupParams);
 
-        waiting = Ui.text(context, 34, Ui.TEXT_DIM);
+        waiting = Ui.heading(context, "");
         waiting.setGravity(Gravity.CENTER);
         addView(waiting);
         showWaiting("OpenDE-DS\n\nThe panel starts with the game.");
@@ -149,8 +153,7 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
         sheet.close();
         for (int i = 0; i < tabs.length; i++) {
             tabs[i].view().setVisibility(i == index ? VISIBLE : GONE);
-            buttons[i].setBackground(Ui.pressable(i == index ? Ui.SURFACE_HIGH : Ui.SURFACE, i == index ? Ui.ACCENT : Ui.LINE, 10));
-            buttons[i].setTextColor(i == index ? Ui.ACCENT : Ui.TEXT);
+            Ui.light(buttons[i], i == index);
         }
         requestTab();
     }
@@ -159,7 +162,7 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
     public void onLoading() {
         sheet.close();
         closeMenus();
-        showWaiting("Loading…");
+        showWaiting("Loading...");
     }
 
     @Override
@@ -171,6 +174,10 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
         if (section.equals("menu")) {
             board.show(data);
             pickups.show(data.optJSONArray("received"));
+            return;
+        }
+        if (section.equals("hud") && Ui.setTheme(data.optJSONArray("theme"))) {
+            newTheme.run();
             return;
         }
         if (section.equals("hud") && !showState(data.optString("blocked"))) {

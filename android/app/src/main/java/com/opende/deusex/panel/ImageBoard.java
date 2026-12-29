@@ -31,11 +31,11 @@ final class ImageBoard extends LinearLayout {
         LinearLayout bar = new LinearLayout(context);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(0, Ui.px(12), 0, 0);
-        bar.addView(Ui.button(context, "◀", () -> move(-1)));
-        title = Ui.text(context, 26, Ui.TEXT);
+        bar.addView(Ui.button(context, "<", () -> move(-1)));
+        title = Ui.heading(context, "");
         title.setGravity(Gravity.CENTER);
         bar.addView(title, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
-        bar.addView(Ui.button(context, "▶", () -> move(1)));
+        bar.addView(Ui.button(context, ">", () -> move(1)));
         addView(bar);
     }
 

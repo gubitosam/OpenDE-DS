@@ -1,6 +1,9 @@
 package com.opende.deusex.panel;
 
 import android.content.Context;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
 import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -15,8 +18,8 @@ final class PickupBar extends LinearLayout {
     PickupBar(Context context) {
         super(context);
         setGravity(Gravity.CENTER_VERTICAL);
-        setBackground(Ui.box(Ui.SURFACE_HIGH, Ui.ACCENT, 10));
-        setPadding(Ui.px(20), Ui.px(10), Ui.px(20), Ui.px(10));
+        setBackground(new LayerDrawable(new Drawable[] {new ColorDrawable(Ui.BACKGROUND), Ui.frame(Frame.Kind.PANEL)}));
+        setPadding(Ui.px(36), Ui.px(28), Ui.px(36), Ui.px(28));
         setVisibility(GONE);
     }
 
@@ -30,7 +33,7 @@ final class PickupBar extends LinearLayout {
         shown = state;
         removeAllViews();
         if (count > 0) {
-            addView(Ui.heading(getContext(), "RECEIVED"));
+            addView(Ui.heading(getContext(), "Received"));
         }
         for (int i = 0; i < count; i++) {
             JSONObject item = items.optJSONObject(i);
@@ -39,7 +42,7 @@ final class PickupBar extends LinearLayout {
             LayoutParams params = new LayoutParams(Ui.px(84), Ui.px(74));
             params.leftMargin = Ui.px(24);
             addView(icon, params);
-            TextView name = Ui.text(getContext(), 24, Ui.TEXT);
+            TextView name = Ui.text(getContext(), 3, Ui.TEXT);
             name.setText(item.optString("text"));
             name.setPadding(Ui.px(8), 0, 0, 0);
             addView(name);

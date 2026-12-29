@@ -84,8 +84,20 @@ Requests for pictures and details are only checked for their epoch. They change 
 
 - **Details** come from the original's own code. The game fills an information window that is never shown, and the panel reads its text. Weapon statistics therefore include skills and mods exactly as the original shows them.
 - **Healing** calls the functions of the original's health screen on a hidden copy of it, so the medicine skill and the number of medkits count as usual.
-- **Pictures** are read from the player's own game files, two at most per frame, and kept in memory. Icons are see-through where the original draws them so. Nothing is stored or shipped.
+- **Pictures** are read from the player's own game files, two at most per frame, and kept in memory. Icons are see-through where the original draws them so.
 - **Notes are read-only.** The panel window never takes focus, so it cannot have a keyboard. Notes can still be written in the original menu.
+
+### The original's look
+
+The panel is dressed in the original's own interface art. None of it is in the app: everything comes from the player's copy of the game while it runs.
+
+- **Windows and buttons.** `Frame.java` cuts the window, box, button and key out of the original's pictures and stretches their middles, so corners and edges stay as drawn. One pixel of the art becomes two or three on the screen.
+- **Augmentations** use the original screen itself: the body, a place for each augmentation, the organs that light up when one is installed, the connecting lines, yellow for off and green for on. The sizes and places come from `PersonaScreenAugmentations`.
+- **Health** uses the body from the augmentation screen as well, with the original's boxes and lines. The original has another body for health, but this one was asked for. A hurt part is tinted from yellow to red, and a lost one is dark red. The picture lacks the right shin, because the original covers that corner with a box. The panel covers it too.
+- **The belt** is the original's, at 2.2 times its size.
+- **Fonts.** The game has bitmap fonts, and Android only lays out text in outline fonts. `src/panel/font_file.cc` turns a game font into a TrueType file in memory, with an outline for every run of pixels. Android can only load that from a file, so the app keeps it in its private cache. Characters that a game font lacks come from Android's fonts.
+- **Colours.** The HUD snapshot carries the colours of the theme chosen in the game's options, and the panel is made again when they change. Window and button colours are doubled, because the original draws them at half strength over the lit game and the panel has only black behind it.
+- **Bars** take their colour from the original's rule: green above 80%, yellow at 40%, red below 10%.
 
 ### Settings and the game's own HUD
 

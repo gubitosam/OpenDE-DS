@@ -3,6 +3,7 @@ package com.opende.deusex.panel;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.LightingColorFilter;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -18,6 +19,7 @@ final class IconView extends View {
     private String path;
     private int cropWidth;
     private int cropHeight;
+    private boolean glows;
 
     IconView(Context context) {
         super(context);
@@ -33,9 +35,15 @@ final class IconView extends View {
         }
     }
 
+    /** For white pictures of light, which the original colours by their state. */
+    void tint(int color) {
+        paint.setColorFilter(new LightingColorFilter(color & 0xffffff, 0));
+        glows = true;
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
-        Bitmap bitmap = Textures.icon(path, this);
+        Bitmap bitmap = glows ? Textures.glow(path, this) : Textures.icon(path, this);
         if (bitmap != null) {
             target.set(0, 0, getWidth(), getHeight());
             draw(canvas, bitmap, cropWidth, cropHeight, source, target, paint);
