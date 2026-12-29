@@ -103,7 +103,7 @@ Conversation choices, items picked up, keypads, computers with ATMs, and hacking
 
 The original menu still opens and does all the work. `src/panel/menus.*` lists the buttons, text fields, lists and texts of the open window, and the panel lays them out again in the same order with room for fingers. A tap calls `PressButton` on the original's own button, and a key goes to its own text field. Wrong passwords, hacking time, detection and lockouts are therefore the original's. Commands reach only windows inside the menu that is open.
 
-The game screen leaves the moved window out when drawing (`extension::setUndrawnWindows`). The window stays open and keeps the focus, so the gamepad still works in it, and Back closes it. If the panel sleeps or goes away in the middle, the menu appears on the game screen at once.
+The game screen leaves the moved window out when drawing (`extension::setUndrawnWindows`). The window stays open and keeps the focus, so the gamepad still works in it, and Back closes it. The panel then marks the control that the gamepad is on. If the panel sleeps or goes away in the middle, the menu appears on the game screen at once.
 
 What differs from the brief or from the original:
 

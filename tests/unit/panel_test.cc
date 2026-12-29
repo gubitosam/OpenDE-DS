@@ -624,6 +624,7 @@ TEST_CASE("panel shows a moved keypad and its keys enter the code", "[data][pane
     game.tap("press", game.item("button", "0"));
     game.tap("press", game.item("button", "4"));
     CHECK_FALSE(game.shows("menu", "GRANTED"));
+    CHECK(game.shows("menu", "\"text\":\"**~\""));
     game.tap("press", game.item("button", "2"));
     INFO(game.sections["menu"]);
     CHECK(game.shows("menu", "GRANTED"));

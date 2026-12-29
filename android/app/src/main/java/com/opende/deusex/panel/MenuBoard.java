@@ -238,7 +238,7 @@ final class MenuBoard extends LinearLayout {
             }
             default: {
                 TextView text = Ui.text(getContext(), 24, Ui.TEXT);
-                updates.put(id, now -> text.setText(kind.equals("keypad") ? now.optString("text").replace('~', '\u2022') : now.optString("text")));
+                updates.put(id, now -> text.setText(kind.equals("keypad") ? now.optString("text").replace('*', '\u25cf').replace('~', '\u25cb') : now.optString("text")));
                 if (kind.equals("keypad")) {
                     text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Ui.f(48));
                     text.setGravity(Gravity.CENTER);
@@ -262,6 +262,11 @@ final class MenuBoard extends LinearLayout {
             String text = now.optString("text");
             // The original marks every choice with a tilde.
             button.setText(choice && text.startsWith("~ ") ? text.substring(2) : text);
+            boolean focused = now.optBoolean("focused");
+            if (focused != (button.getTag() != null)) {
+                button.setTag(focused ? "focused" : null);
+                button.setBackground(Ui.pressable(Ui.SURFACE_HIGH, focused ? Ui.ACCENT : Ui.LINE, 10));
+            }
             button.setTextColor(now.optBoolean("on") ? Ui.ACCENT : Ui.TEXT);
             Ui.enable(button, now.optBoolean("enabled"));
         });

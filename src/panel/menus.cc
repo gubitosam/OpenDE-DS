@@ -118,6 +118,26 @@ namespace panel::menus {
             return out;
         }
 
+        // Entered digits, then the ones still to come, which the original tells apart by colour only.
+        std::string keypadText(const std::string& text)
+        {
+            size_t split = text.find("|p5");
+            if (text.find('~') == std::string::npos) {
+                return plain(text);
+            }
+            std::string entered = plain(text.substr(0, split));
+            std::replace(entered.begin(), entered.end(), '~', '*');
+            return entered + (split == std::string::npos ? std::string() : plain(text.substr(split)));
+        }
+
+        // The control that the gamepad is on, when the player uses one.
+        dx::UObject* gamepadFocus()
+        {
+            constexpr int32_t GamepadMode = 0;
+            dx::UObject* root = dx::extension::rootWindow();
+            return script::integer(root, "cursorMode") == GamepadMode ? script::object(script::object(root, "activeNav"), "focused") : nullptr;
+        }
+
         struct Place {
             float x = 0;
             float y = 0;
@@ -256,6 +276,7 @@ namespace panel::menus {
                     beginItem(json, "button", button, part, place);
                     json.field("text", label);
                     json.field("enabled", button->sensitive());
+                    json.field("focused", gamepadFocus() == button);
                     if (auto* toggle = dx::cast<UToggleWindow>(button)) {
                         json.field("on", toggle->toggled);
                     }
@@ -265,7 +286,8 @@ namespace panel::menus {
             } else if (auto* words = dx::cast<UTextWindow>(top)) {
                 // The hacking window rains random letters behind its message.
                 bool rain = part->isA(dx::Name("ComputerScreenHack")) && script::object(part, "winDigits") == words;
-                std::string text = rain ? std::string() : plain(words->text());
+                bool keypad = part->isA(dx::Name("HUDKeypadWindow"));
+                std::string text = rain ? std::string() : keypad ? keypadText(words->text()) : plain(words->text());
                 if (!text.empty()) {
                     beginItem(json, "text", words, part, place);
                     json.field("text", text).endObject();
@@ -400,6 +422,14 @@ namespace panel::menus {
             if (open.terminal && (moved & MenuHacking)) {
                 hidden.push_back(script::object(open.terminal, "winHackShadow"));
                 hidden.push_back(script::object(open.terminal, "winHackAccountsShadow"));
+            }
+            // The gamepad's focus frame and button hints would hang in the air without the menu.
+            bool whole = !open.parts.empty() && !open.security && (!open.terminal || (moved & MenuComputers));
+            UWindow* root = whole ? window(dx::extension::rootWindow()) : nullptr;
+            for (UWindow* child = root ? root->firstChild() : nullptr; child; child = child->nextSibling()) {
+                if (child->isA(dx::Name("MenuFocusOverlay")) || child->isA(dx::Name("ControllerHintOverlay"))) {
+                    hidden.push_back(child);
+                }
             }
             if (moved & MenuPickups) {
                 hidden.push_back(pickups(player));
