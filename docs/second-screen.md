@@ -1,0 +1,111 @@
+# The second screen
+
+OpenDE-DS shows a live touch panel on the lower screen of a dual-screen handheld while Deus Ex runs on the upper one. It was made for the AYN Thor. This file records how it works and why. The OpenMW-DS project was studied for its behaviour; none of its code or assets are used, because it is GPL-3.0 and this repository is MIT.
+
+## How the parts fit
+
+```
+game thread (SDL main thread)                         Android UI thread
+Game::step()
+  world->tick, extension::tick
+  panel::Host::tick
+    runs queued commands  <---- CommandQueue <------- PanelBridge.send("belt 3")
+    builds snapshots, sends changed ones -----------> PanelBridge.onSection -> tab views
+```
+
+| Where | What |
+| --- | --- |
+| `src/panel/snapshot.*` | Reads game state and writes JSON. Never changes anything. |
+| `src/panel/actions.*` | Turns a command into calls to the game's own script functions. |
+| `src/panel/command_queue.*` | The only thing both threads touch, besides a few atomics. |
+| `src/panel/host.*` | Timing, change detection, epochs, and when commands are refused. |
+| `src/panel/bridge.*` | JNI, and the `panel` debug verb. |
+| `com.opende.deusex.panel` | The Android side: finding the display, the window, the tabs. |
+
+The engine keeps all rules. The panel knows how to draw and which command a tap sends.
+
+### What the code offers
+
+- The engine runs the original UnrealScript bytecode. `dx::vm::Call(object, "Function")` calls any script function, and `UObject::propertyAddress` reads any script variable by name. The panel needs no changes to the scripts.
+- SDL's main thread is the game thread. It is not the Android UI thread, so views must never read game objects.
+- `OpenDEActivity` is an `SDLActivity` in its own process. SDL owns one window with one `SurfaceView`. Gamepad input arrives through the focused window.
+
+## Drawing: an Android Presentation with native views
+
+The panel is an `android.app.Presentation`, made of ordinary views, on the first display that Android offers for presentations. The alternative was a second surface drawn by the engine.
+
+- **Frame rate.** An engine-drawn surface needs a second EGL surface, a context switch and a second swap each frame, all on the thread that already limits the game. Native views are drawn by Android's own render thread, and only when something changes.
+- **Touch and text.** Scrolling, long press and wrapped text come with the views.
+- **Isolation.** Displays come and go. A presentation can be closed and reopened without touching SDL or the GL context.
+
+The cost is that game textures have to be converted for the panel. Each one is converted once.
+
+A presentation cannot be placed on the default display. That would matter for swapping the screens, which Michael decided to leave out.
+
+### Input focus
+
+Android sends gamepad and key events to the focused window. The panel's window has `FLAG_NOT_FOCUSABLE`, so it receives touches and never focus, and the gamepad stays with the game.
+
+### Displays coming and going
+
+`SecondScreen` listens for display changes between the activity's `onStart` and `onStop`.
+
+- No second display: nothing is created, and `Host::tick` returns after one atomic read.
+- The display sleeps: snapshots stop. They start again, complete, when it wakes.
+- The display disappears or changes size: Android closes the window, and it is opened again if the display is still there.
+- The game goes to the background: the panel closes. It returns with the game.
+
+`density`, `fontScale`, `touchscreen` and `colorMode` were added to the activity's `configChanges`. Without them, Android restarts the activity when they change, and the running game is lost.
+
+## Snapshots and commands
+
+Snapshots are split into sections. Only the ones on screen are built: ten times a second for the HUD, less often for the rest. A section is sent only when its text differs from the last one.
+
+A command is a line of text, `<epoch> <verb> <arguments>`.
+
+- **Epoch.** Loading a map recreates every object, so object numbers in old snapshots would mean something else. The epoch goes up with each map, and commands from an older one are dropped.
+- **Age.** A command the game could not answer within a second is dropped, so taps made during a long stall do not all fire at once afterwards.
+- **Validity.** An object number is accepted only if that object is still in the list it came from, such as the player's inventory.
+
+### When the panel may only look
+
+Commands are refused when the original would not let the player do the same: no player, dead, in a conversation, a menu or modal window open, or `RestrictInput()` true (cutscenes, paralysis). The panel dims and says why.
+
+## Pausing and balance
+
+The original pauses the game while a full-screen menu is open. It does not pause for the belt or the augmentation keys. The panel does not pause either, because the point is to keep the game visible.
+
+This changes the balance in both directions:
+
+- Inventory, medkits on a chosen body part, skill upgrades and augmentation upgrades happen in real time. The original gives a free pause for them. In a fight the panel is **harder** in that respect.
+- Reading goals, notes and health takes no menu, so checking them is **easier**.
+
+The original menus remain available from the gamepad, and they still pause.
+
+## A separate app
+
+- The application id is `com.opende.ds` and the name OpenDE-DS, so it installs beside OpenDE and has its own saves and settings. The Java namespace keeps upstream's `com.opende.deusex`, which keeps merges and JNI names simple.
+- The in-app updater looks only at the releases of `gubitosam/OpenDE-DS`, and refuses a file whose package name is not this app's. Android itself also refuses a package signed with another key.
+- Release builds are signed with a key that is not in git. `OPENDE_DS_SIGNING` names a properties file with `storeFile` (beside that file), `storePassword`, `keyAlias` and `keyPassword`. Losing the key means that no update can be installed over an existing copy.
+
+```
+cd android
+OPENDE_DS_SIGNING=/path/opende-ds.properties bash gradlew assembleRelease
+```
+
+## Testing without a handheld
+
+`tests/unit/panel_test.cc` covers the JSON, the queue and, with game data, real snapshots and actions.
+
+The `panel` verb drives the panel in a scripted desktop run or through the Android debug bridge:
+
+```
+deusex --game <dir> --frames 90 --at "10:panel show 0" --at "20:panel give DeusEx.WeaponPistol" \
+       --at "40:panel belt 1" --at "80:panel dump" 01_NYC_UNATCOIsland
+```
+
+## Risks
+
+- **Focus.** If a system update gives focus to the panel after all, the gamepad stops working. Only the real device can show this.
+- **Mods.** Snapshots read variables by name. A missing one gives an empty value and not a crash, but a mod that changes how inventory works could make an action behave differently.
+- **Upstream merges.** `main.cc` calls the panel in five places. Everything else is in new files.
