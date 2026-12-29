@@ -41,8 +41,7 @@ final class PanelPresentation extends Presentation {
         if (awake) {
             panel.attachToGame();
         } else {
-            PanelBridge.setListener(null);
-            PanelBridge.showTab(PanelBridge.TAB_HIDDEN);
+            panel.detachFromGame();
         }
     }
 }

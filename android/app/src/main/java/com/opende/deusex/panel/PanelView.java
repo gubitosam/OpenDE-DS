@@ -11,22 +11,27 @@ import org.json.JSONObject;
 
 /** Everything on the second screen: the tab bar and the current tab, or a waiting message. */
 final class PanelView extends FrameLayout implements PanelBridge.Listener {
-    private static final String[] NAMES = {"HUD", "Inventory", "Augs", "Health", "Skills", "Data"};
+    private static final String[] NAMES = {"HUD", "Inventory", "Augs", "Health", "Skills", "Data", "Setup"};
 
-    /** Kept across sleep and reconnects of the display. */
-    private static int current;
+    private static final int SETTINGS_TAB = 6;
 
+    private final Settings settings;
+    /** Black, over everything: see-through for the brightness, solid for the dark panel. */
+    private final View shade;
+    private boolean attached;
+    private boolean dark;
     private final LinearLayout content;
     private final TextView status;
     private final TextView waiting;
     private final FrameLayout pages;
     private final DetailSheet sheet;
-    /** In the order of panel::Tab in src/panel/host.h. */
+    /** In the order of panel::Tab in src/panel/host.h, then the settings. */
     private final Tab[] tabs;
     private final TextView[] buttons = new TextView[NAMES.length];
 
     PanelView(Context context) {
         super(context);
+        settings = new Settings(context);
         Ui.measure(context);
         setBackgroundColor(Ui.BACKGROUND);
         int margin = Ui.px(24);
@@ -56,6 +61,7 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
             new HealthTab(context),
             new SkillsTab(context, sheet),
             new DataTab(context, sheet),
+            new SettingsTab(context, settings, this::applySettings, () -> setDark(true)),
         };
         pages = new FrameLayout(context);
         for (Tab tab : tabs) {
@@ -69,28 +75,64 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
         waiting.setGravity(Gravity.CENTER);
         addView(waiting);
         showWaiting("OpenDE-DS\n\nThe panel starts with the game.");
+
+        shade = new View(context);
+        shade.setBackgroundColor(0xff000000);
+        LayoutParams all = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
+        all.setMargins(-margin, -margin, -margin, -margin);
+        addView(shade, all);
+        applySettings();
+    }
+
+    private void applySettings() {
+        PanelBridge.hideHud(settings.hiddenHud());
+        shade.setAlpha(dark ? 1 : 1 - settings.brightness() / 100f);
+        shade.setOnClickListener(dark ? v -> setDark(false) : null);
+        shade.setClickable(dark);
+    }
+
+    private void setDark(boolean nowDark) {
+        dark = nowDark;
+        applySettings();
+        requestTab();
+    }
+
+    /** The settings need no data of their own, but the panel still counts as visible. */
+    private void requestTab() {
+        if (attached) {
+            int tab = settings.tab();
+            PanelBridge.showTab(dark ? PanelBridge.TAB_HIDDEN : tab == SETTINGS_TAB ? 0 : tab);
+        }
+    }
+
+    void detachFromGame() {
+        attached = false;
+        PanelBridge.setListener(null);
+        PanelBridge.showTab(PanelBridge.TAB_HIDDEN);
     }
 
     void attachToGame() {
+        attached = true;
         PanelBridge.setListener(this);
+        applySettings();
         for (Tab tab : tabs) {
             JSONObject latest = PanelBridge.latest(tab.section());
             if (latest != null) {
                 onSection(tab.section(), latest);
             }
         }
-        select(current);
+        select(Math.max(0, Math.min(settings.tab(), tabs.length - 1)));
     }
 
     private void select(int index) {
-        current = index;
+        settings.setTab(index);
         sheet.close();
         for (int i = 0; i < tabs.length; i++) {
             tabs[i].view().setVisibility(i == index ? VISIBLE : GONE);
             buttons[i].setBackground(Ui.pressable(i == index ? Ui.SURFACE_HIGH : Ui.SURFACE, i == index ? Ui.ACCENT : Ui.LINE, 10));
             buttons[i].setTextColor(i == index ? Ui.ACCENT : Ui.TEXT);
         }
-        PanelBridge.showTab(index);
+        requestTab();
     }
 
     @Override

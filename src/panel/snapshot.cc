@@ -1,6 +1,7 @@
 #include "panel/snapshot.h"
 
 #include "core/objects.h"
+#include "engine/actor.h"
 #include "extension/extension.h"
 #include "extension/windows.h"
 #include "panel/json.h"
@@ -8,6 +9,7 @@
 #include "panel/player_state.h"
 #include "panel/script_access.h"
 
+#include <algorithm>
 #include <array>
 
 namespace panel::snapshot {
@@ -125,6 +127,32 @@ namespace panel::snapshot {
             json.endObject();
         }
 
+        // The original's breath meter, there only while the head is under water.
+        void air(JsonWriter& json, dx::UObject* player)
+        {
+            dx::UObject* zone = reinterpret_cast<const dx::PointRegion*>(dx::pawn::HeadRegion(player))->zone;
+            float duration = script::real(player, "swimDuration");
+            if (script::alive(zone) && script::flag(zone, "bWaterZone") && duration > 0) {
+                json.field("air", std::clamp(100.0f * script::real(player, "swimTimer") / duration, 0.0f, 100.0f));
+            }
+        }
+
+        // Armour, goggles and the like, which the original's HUD shows with their charge.
+        void worn(JsonWriter& json, dx::UObject* player)
+        {
+            json.key("worn").beginArray();
+            lookup::walk(script::object(player, "Inventory"), "Inventory", [&json](dx::UObject* item) {
+                if (item->isA(dx::Name("ChargedPickup")) && script::flag(item, "bIsActive")) {
+                    json.beginObject();
+                    json.field("name", script::string(item, "ItemName"));
+                    json.field("charge", static_cast<int32_t>(script::callReal(item, "GetCurrentCharge")));
+                    json.endObject();
+                }
+                return false;
+            });
+            json.endArray();
+        }
+
         void goals(JsonWriter& json, dx::UObject* player, bool includeCompleted)
         {
             json.key("goals").beginArray();
@@ -235,6 +263,8 @@ namespace panel::snapshot {
             json.field("held", inHand ? script::string(inHand, "ItemName") : std::string());
             ammo(json, player);
             goals(json, player, false);
+            air(json, player);
+            worn(json, player);
             json.key("augs").beginArray();
             eachAugmentation(player, [&json](dx::UObject* augmentation) {
                 if (script::flag(augmentation, "bIsActive")) {
