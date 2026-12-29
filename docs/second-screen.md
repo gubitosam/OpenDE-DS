@@ -19,6 +19,7 @@ Game::step()
 | `src/panel/actions.*` | Turns a command into calls to the game's own script functions. |
 | `src/panel/command_queue.*` | The only thing both threads touch, besides a few atomics. |
 | `src/panel/host.*` | Timing, change detection, epochs, and when commands are refused. |
+| `src/panel/game_hud.*` | Hides parts of the game's HUD while the panel shows them. |
 | `src/panel/bridge.*` | JNI, and the `panel` debug verb. |
 | `com.opende.deusex.panel` | The Android side: finding the display, the window, the tabs. |
 
@@ -85,6 +86,16 @@ Requests for pictures and details are only checked for their epoch. They change 
 - **Pictures** are read from the player's own game files, two at most per frame, and kept in memory. Icons are see-through where the original draws them so. Nothing is stored or shipped.
 - **Notes are read-only.** The panel window never takes focus, so it cannot have a keyboard. Notes can still be written in the original menu.
 
+### Settings and the game's own HUD
+
+The Setup tab keeps its settings in the app's own preferences, not in the game's.
+
+- **Hidden HUD parts.** The belt, health, ammunition and active items can be hidden on the game screen. The panel calls the same `SetVisibility` that the original's HUD options use, in every frame, because the original shows its HUD again after menus. The player's saved options are not touched. When the panel sleeps, goes dark or disappears, `UpdateSettings` brings everything back, so the player is never left without either.
+- **Air and worn gear.** The original draws the breath meter inside the health display and shows armour and goggles among the active items. The panel shows both, so hiding those parts loses nothing. The damage direction marks have no counterpart on the panel and always stay.
+- **Brightness** is a black layer over the panel, because Android does not reliably dim a second display for one window.
+
+Swapping the two screens was planned and then left out, as Michael decided.
+
 ### When the panel may only look
 
 Commands are refused when the original would not let the player do the same: no player, dead, in a conversation, a menu or modal window open, or `RestrictInput()` true (cutscenes, paralysis). The panel dims and says why.
@@ -125,6 +136,8 @@ deusex --game <dir> --frames 90 --at "10:panel show 0" --at "20:panel give DeusE
 `panel save <dir>` writes the snapshots and pictures to files, and `panel cost` prints the time that the panel took on the game thread since the last `panel cost`. On Android the lines go into `OpenDE/debug_cmd.txt`, and the answer to `logcat`. The activity's `map` extra opens a map directly.
 
 Measured on a desktop machine, on Liberty Island with a full belt, each tab costs 0.02 ms per frame on average and 0.3 ms at worst. That covers the game thread only. The time Android needs to draw the views has to be measured on the handheld.
+
+Sleep, wake, leaving the game and removing the display were tried on an Android 13 emulator with a simulated second display, and repeatedly in a simulation of `SecondScreen` alone.
 
 ## Risks
 
