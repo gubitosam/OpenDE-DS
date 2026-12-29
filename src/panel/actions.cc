@@ -121,6 +121,32 @@ namespace panel::actions {
             return true;
         }
 
+        // Dragging an item inside the grid of PersonaScreenInventory: its own cells count as free,
+        // and it goes back to them when it does not fit. Arguments: item, column, row.
+        bool move(dx::UObject* player, const Command& command)
+        {
+            dx::UObject* item = lookup::item(player, command.arg(0));
+            int64_t column = command.arg(1);
+            int64_t row = command.arg(2);
+            int32_t oldColumn = script::integer(item, "invPosX");
+            int32_t oldRow = script::integer(item, "invPosY");
+            // IsEmptyItemSlot checks only the right and the lower edge.
+            if (!item || oldColumn < 0 || oldRow < 0 || column < 0 || row < 0
+                || column >= script::integer(player, "maxInvCols") || row >= script::integer(player, "maxInvRows")) {
+                return false;
+            }
+            dx::vm::Call release(player, "SetInvSlots");
+            dx::vm::Call fits(player, "IsEmptyItemSlot");
+            dx::vm::Call place(player, "PlaceItemInSlot");
+            if (!release.valid() || !fits.valid() || !place.valid()) {
+                return false;
+            }
+            release.obj(item).i(0).run();
+            bool free = script::result<uint32_t>(fits.obj(item).i(static_cast<int32_t>(column)).i(static_cast<int32_t>(row))) != 0;
+            place.obj(item).i(free ? static_cast<int32_t>(column) : oldColumn).i(free ? static_cast<int32_t>(row) : oldRow).run();
+            return free;
+        }
+
         // Dragging an item onto the belt. Slot 0 belongs to the key ring.
         bool assignBelt(dx::UObject* player, const Command& command)
         {
@@ -269,6 +295,7 @@ namespace panel::actions {
             { "equip", equip },
             { "use", use },
             { "drop", drop },
+            { "move", move },
             { "assign", assignBelt },
             { "unassign", clearBelt },
             { "ammo", changeAmmo },

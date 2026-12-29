@@ -14,13 +14,32 @@ import android.view.GestureDetector;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** The inventory grid. Items cover as many cells as they do in the original. */
+/**
+ * The inventory grid. Items cover as many cells as they do in the original. A tap acts, holding
+ * opens the details, and a finger that moves takes the item with it, even after holding.
+ */
 @SuppressLint("ViewConstructor")
 final class GridView extends View {
+    /** What a dragged item hears about, and draws over, outside the grid. */
+    interface DragListener {
+        /** Called for every step of a drag, with null when it ended. */
+        void onDrag(ItemDrag drag);
+
+        /** The belt slot under a point of the grid's own coordinates, or -1. */
+        int beltSlotAt(float x, float y);
+    }
+
+    /** Under an item where it can and cannot be dropped, like the original's green and red. */
+    static final int DROP_YES = 0x8000a000;
+    static final int DROP_NO = 0x80b00000;
+    /** How long a dropped item waits at its new place for the game to agree. */
+    private static final long SETTLE_MS = 700;
+
     /** The original's window colour, its lines, and the same under an item and under the one in hand. */
     private final int fill = Ui.mix(0.2f);
     private final int lines = Ui.mix(0.4f);
@@ -36,10 +55,24 @@ final class GridView extends View {
     private final RectF target = new RectF();
     private JSONObject data = new JSONObject();
     private JSONObject pressed;
+    private final DragListener listener;
+    private final float slop;
+    private float downX;
+    private float downY;
+    private boolean longPressed;
+    private ItemDrag drag;
+    /** The last drop, until the game has answered. */
+    private ItemDrag settling;
+    private final Runnable settled = () -> {
+        settling = null;
+        invalidate();
+    };
 
-    GridView(Context context, DetailSheet sheet) {
+    GridView(Context context, DetailSheet sheet, DragListener listener) {
         super(context);
         this.sheet = sheet;
+        this.listener = listener;
+        slop = ViewConfiguration.get(context).getScaledTouchSlop();
         gestures = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
             @Override
             public boolean onDown(MotionEvent event) {
@@ -61,6 +94,7 @@ final class GridView extends View {
             public void onLongPress(MotionEvent event) {
                 JSONObject item = itemAt(event.getX(), event.getY());
                 if (item != null) {
+                    longPressed = true;
                     performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                     sheet.openItem(item);
                 }
@@ -70,7 +104,30 @@ final class GridView extends View {
 
     void show(JSONObject newData) {
         data = newData;
+        if (settling != null) {
+            JSONObject item = find(settling.id);
+            if (item == null || item.optInt("x") == settling.column && item.optInt("y") == settling.row) {
+                removeCallbacks(settled);
+                settling = null;
+            }
+        }
+        if (drag != null) {
+            drag.item = find(drag.id);
+            if (drag.item == null) {
+                endDrag();
+            }
+        }
         invalidate();
+    }
+
+    private JSONObject find(long id) {
+        JSONArray items = data.optJSONArray("items");
+        for (int i = 0; items != null && i < items.length(); i++) {
+            if (items.optJSONObject(i).optLong("id") == id) {
+                return items.optJSONObject(i);
+            }
+        }
+        return null;
     }
 
     private void tap(JSONObject item) {
@@ -86,12 +143,113 @@ final class GridView extends View {
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        boolean handled = gestures.onTouchEvent(event);
-        if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
-            pressed = null;
-            invalidate();
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            endDrag();
+            downX = event.getX();
+            downY = event.getY();
+            longPressed = false;
         }
-        return handled;
+        if (drag == null) {
+            if (action == MotionEvent.ACTION_MOVE && pressed != null && startsDrag(event)) {
+                startDrag();
+            } else {
+                boolean handled = gestures.onTouchEvent(event);
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    pressed = null;
+                    invalidate();
+                }
+                return handled;
+            }
+        }
+        // Only the first finger carries the item. If it lifts before the others, nothing moves.
+        if (action == MotionEvent.ACTION_MOVE) {
+            dragTo(event.getX(0), event.getY(0));
+        } else if (action == MotionEvent.ACTION_UP) {
+            dragTo(event.getX(), event.getY());
+            drop(event.getX(), event.getY());
+        } else if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_POINTER_UP && event.getActionIndex() == 0) {
+            endDrag();
+        }
+        return true;
+    }
+
+    /** After the details have opened it takes a clear pull, so that a resting finger does not close them. */
+    private boolean startsDrag(MotionEvent event) {
+        double distance = Math.hypot(event.getX() - downX, event.getY() - downY);
+        return event.getPointerCount() == 1 && distance > (longPressed ? cell() / 2 : slop);
+    }
+
+    private void startDrag() {
+        MotionEvent cancel = MotionEvent.obtain(0, 0, MotionEvent.ACTION_CANCEL, 0, 0, 0);
+        gestures.onTouchEvent(cancel);
+        cancel.recycle();
+        if (longPressed) {
+            sheet.close();
+        }
+        removeCallbacks(settled);
+        settling = null;
+        // The list may have been replaced since the finger came down.
+        JSONObject item = find(pressed.optLong("id"));
+        pressed = null;
+        if (item != null) {
+            drag = new ItemDrag(item, downX / cell(), downY / cell());
+            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        }
+    }
+
+    private void dragTo(float x, float y) {
+        if (drag != null) {
+            drag.moveTo(x / cell(), y / cell(), data);
+            invalidate();
+            listener.onDrag(drag);
+            drag.overBelt = drag.item.optBoolean("canDrop") && listener.beltSlotAt(x, y) > 0;
+        }
+    }
+
+    private void drop(float x, float y) {
+        if (drag == null) {
+            return;
+        }
+        ItemDrag dropped = drag;
+        int slot = dropped.item.optBoolean("canDrop") ? listener.beltSlotAt(x, y) : -1;
+        if (slot > 0) {
+            PanelBridge.send("assign " + dropped.id + " " + slot);
+        } else if (dropped.fits && dropped.moved()) {
+            PanelBridge.send("move " + dropped.id + " " + dropped.column + " " + dropped.row);
+            settling = dropped;
+            postDelayed(settled, SETTLE_MS);
+        }
+        endDrag();
+    }
+
+    private void endDrag() {
+        pressed = null;
+        if (drag != null) {
+            drag = null;
+            listener.onDrag(null);
+        }
+        invalidate();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        removeCallbacks(settled);
+        settling = null;
+        endDrag();
+    }
+
+    /** The item under the finger. It leaves the grid, so whoever holds the grid draws it. */
+    void drawDragged(Canvas canvas) {
+        if (drag != null) {
+            float cell = cell();
+            canvas.save();
+            canvas.translate(Math.round(drag.left * cell), Math.round(drag.top * cell));
+            int fill = drag.overBelt || drag.fits ? DROP_YES : drag.overGrid ? DROP_NO : 0;
+            drawItem(canvas, drag.item, 0, 0, cell, Ui.pixels(2), fill);
+            canvas.restore();
+        }
     }
 
     private int columns() {
@@ -139,18 +297,35 @@ final class GridView extends View {
         }
         JSONArray items = data.optJSONArray("items");
         for (int i = 0; items != null && i < items.length(); i++) {
-            drawItem(canvas, items.optJSONObject(i), cell, line);
+            JSONObject item = items.optJSONObject(i);
+            if (drag != null && drag.id == item.optLong("id")) {
+                continue;
+            }
+            boolean moved = settling != null && settling.id == item.optLong("id");
+            drawItem(canvas, item, moved ? settling.column : item.optInt("x"), moved ? settling.row : item.optInt("y"), cell, line, isLit(item) ? fillHeld : fillItem);
+        }
+        if (drag != null && drag.overGrid) {
+            paint.setColor(drag.fits ? DROP_YES : DROP_NO);
+            canvas.drawRect(Math.round(drag.column * cell) + line, Math.round(drag.row * cell) + line,
+                Math.round((drag.column + ItemDrag.width(drag.item)) * cell), Math.round((drag.row + ItemDrag.height(drag.item)) * cell), paint);
         }
     }
 
-    private void drawItem(Canvas canvas, JSONObject item, float cell, float line) {
-        float left = Math.round(item.optInt("x") * cell) + line;
-        float top = Math.round(item.optInt("y") * cell) + line;
-        float right = Math.round((item.optInt("x") + item.optInt("width", 1)) * cell);
-        float bottom = Math.round((item.optInt("y") + item.optInt("height", 1)) * cell);
-        boolean held = item.optBoolean("held") || item.optBoolean("pending");
-        boolean down = pressed != null && pressed.optLong("id") == item.optLong("id");
-        paint.setColor(down || held ? fillHeld : fillItem);
+    private static boolean isHeld(JSONObject item) {
+        return item.optBoolean("held") || item.optBoolean("pending");
+    }
+
+    private boolean isLit(JSONObject item) {
+        return isHeld(item) || pressed != null && pressed.optLong("id") == item.optLong("id");
+    }
+
+    private void drawItem(Canvas canvas, JSONObject item, int x, int y, float cell, float line, int fill) {
+        float left = Math.round(x * cell) + line;
+        float top = Math.round(y * cell) + line;
+        float right = Math.round((x + ItemDrag.width(item)) * cell);
+        float bottom = Math.round((y + ItemDrag.height(item)) * cell);
+        boolean held = isHeld(item);
+        paint.setColor(fill);
         canvas.drawRect(left, top, right, bottom, paint);
         if (held) {
             paint.setColor(0xffffffff);
