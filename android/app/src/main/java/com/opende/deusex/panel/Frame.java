@@ -64,7 +64,7 @@ final class Frame extends Drawable {
 
     @Override
     public void draw(Canvas canvas) {
-        View view = getCallback() instanceof View ? (View) getCallback() : null;
+        View view = Art.viewOf(this);
         Rect box = getBounds();
         boolean bright = lit || pressed;
         int large = Ui.pixels(3);

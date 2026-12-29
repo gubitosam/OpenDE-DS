@@ -6,6 +6,7 @@ import android.graphics.LightingColorFilter;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.view.View;
 
 import java.util.HashMap;
@@ -79,6 +80,15 @@ final class Art {
         canvas.drawBitmap(right, leftWidth + middle, 0, null);
         SHEETS.put(name, ready);
         return ready;
+    }
+
+    /** The view a drawable is on, also when it is a layer of another one. That view is redrawn when art arrives. */
+    static View viewOf(Drawable drawable) {
+        Drawable.Callback owner = drawable.getCallback();
+        while (owner instanceof Drawable) {
+            owner = ((Drawable) owner).getCallback();
+        }
+        return owner instanceof View ? (View) owner : null;
     }
 
     /** Colours a picture the way the original does: its colour multiplied by this one. */

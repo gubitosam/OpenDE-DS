@@ -22,7 +22,7 @@ final class CheckBox extends Drawable {
 
     @Override
     public void draw(Canvas canvas) {
-        View view = getCallback() instanceof View ? (View) getCallback() : null;
+        View view = Art.viewOf(this);
         Bitmap picture = Textures.image(Art.UI + (on ? "PersonaCheckBox_On" : "PersonaCheckBox_Off"), view);
         if (picture != null) {
             canvas.drawBitmap(picture, SOURCE, getBounds(), null);
