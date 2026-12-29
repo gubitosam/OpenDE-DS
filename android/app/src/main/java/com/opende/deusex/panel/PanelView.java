@@ -19,6 +19,7 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
     private final Settings settings;
     private final MenuBoard board;
     private final PickupBar pickups;
+    private final TypingBoard typing;
     /** Black, over everything: see-through for the brightness, solid for the dark panel. */
     private final View shade;
     private boolean attached;
@@ -89,6 +90,10 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
         addView(waiting);
         showWaiting("OpenDE-DS\n\nThe panel starts with the game.");
 
+        // Over the waiting message too, because the launcher and the title menu ask for text.
+        typing = new TypingBoard(context);
+        addView(typing, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+
         shade = new View(context);
         shade.setBackgroundColor(0xff000000);
         LayoutParams all = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
@@ -128,8 +133,15 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
         pickups.show(null);
     }
 
+    /** For the launcher, which runs before the game can report anything. False while the panel is dark. */
+    boolean showKeyboard(boolean wanted) {
+        typing.showForLauncher(wanted && !dark);
+        return !dark;
+    }
+
     void detachFromGame() {
         closeMenus();
+        typing.close();
         attached = false;
         PanelBridge.setListener(null);
         PanelBridge.showTab(PanelBridge.TAB_HIDDEN);
@@ -144,6 +156,10 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
             if (latest != null) {
                 onSection(tab.section(), latest);
             }
+        }
+        JSONObject field = PanelBridge.latest("keyboard");
+        if (field != null) {
+            typing.show(field);
         }
         select(Math.max(0, Math.min(settings.tab(), tabs.length - 1)));
     }
@@ -162,6 +178,7 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
     public void onLoading() {
         sheet.close();
         closeMenus();
+        typing.close();
         showWaiting("Loading...");
     }
 
@@ -169,6 +186,10 @@ final class PanelView extends FrameLayout implements PanelBridge.Listener {
     public void onSection(String section, JSONObject data) {
         if (section.equals("info")) {
             sheet.showInfo(data);
+            return;
+        }
+        if (section.equals("keyboard")) {
+            typing.show(data);
             return;
         }
         if (section.equals("menu")) {

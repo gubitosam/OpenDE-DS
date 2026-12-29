@@ -37,6 +37,11 @@ public final class SecondScreen implements DisplayManager.DisplayListener {
         refresh();
     }
 
+    /** The launcher wants a keyboard, or no longer. True if the panel had one to open or close. */
+    public boolean onTextInput(boolean wanted) {
+        return presentation != null && presentation.showKeyboard(wanted);
+    }
+
     public void onStop() {
         if (!started) {
             return;

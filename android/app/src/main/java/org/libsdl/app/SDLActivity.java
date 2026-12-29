@@ -898,6 +898,14 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
     }
 
     /**
+     * OpenDE-DS: SDL wants an on-screen keyboard, or no longer wants it.
+     * @return true if another one than Android's was opened or closed.
+     */
+    protected boolean onTextInput(boolean wanted) {
+        return false;
+    }
+
+    /**
      * A Handler class for Messages from native SDL applications.
      * It uses current Activities as target (e.g. for the title).
      * static to prevent implicit references to enclosing object.
@@ -953,6 +961,10 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
                 }
                 break;
             case COMMAND_TEXTEDIT_HIDE:
+                // OpenDE-DS: see ShowTextInputTask.
+                if (mSingleton != null && mSingleton.onTextInput(false)) {
+                    onNativeScreenKeyboardHidden();
+                }
                 if (mTextEdit != null) {
                     // Note: On some devices setting view to GONE creates a flicker in landscape.
                     // Setting the View's sizes to 0 is similar to GONE but without the flicker.
@@ -1421,6 +1433,11 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
 
         @Override
         public void run() {
+            // OpenDE-DS: the second screen may have a keyboard of its own.
+            if (mSingleton != null && mSingleton.onTextInput(true)) {
+                onNativeScreenKeyboardShown();
+                return;
+            }
             RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(w, h + HEIGHT_PADDING);
             params.leftMargin = x;
             params.topMargin = y;

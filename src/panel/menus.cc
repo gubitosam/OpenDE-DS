@@ -408,9 +408,17 @@ namespace panel::menus {
         return json.text();
     }
 
-    void leaveOutOnGameScreen(dx::UObject* player, uint32_t moved)
+    bool shows(dx::UObject* player, uint32_t moved, dx::UObject* window)
+    {
+        return moved != 0 && player && window && target<UWindow>(findOpen(player, moved), window->handle);
+    }
+
+    void leaveOutOnGameScreen(dx::UObject* player, uint32_t moved, dx::UObject* keyboard)
     {
         std::vector<const dx::UObject*> hidden;
+        if (keyboard) {
+            hidden.push_back(keyboard);
+        }
         if (moved != 0 && player) {
             Open open = findOpen(player, moved);
             for (UWindow* part : open.parts) {

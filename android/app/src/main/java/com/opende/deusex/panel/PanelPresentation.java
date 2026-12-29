@@ -37,6 +37,10 @@ final class PanelPresentation extends Presentation {
         setContentView(panel);
     }
 
+    boolean showKeyboard(boolean wanted) {
+        return awake && panel != null && panel.showKeyboard(wanted);
+    }
+
     /** The player chose other colours in the game. */
     private void makePanelAgain() {
         panel.post(() -> {

@@ -23,7 +23,10 @@ namespace panel {
         // What the panel should show, as JSON, and which windows the game screen should not draw.
         // An empty "kind" means that no moved menu is open.
         std::string snapshot(dx::UObject* player, uint32_t moved);
-        void leaveOutOnGameScreen(dx::UObject* player, uint32_t moved);
+        // `keyboard` is one more window to leave out, or null.
+        void leaveOutOnGameScreen(dx::UObject* player, uint32_t moved, dx::UObject* keyboard);
+        // Whether a window is part of a moved menu that is open now.
+        bool shows(dx::UObject* player, uint32_t moved, dx::UObject* window);
 
         // Commands for a moved menu: press, row, focus, type, erase, enter, close.
         // False if the verb is not one of these.
