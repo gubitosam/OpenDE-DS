@@ -465,8 +465,10 @@ TEST_CASE("panel textures arrive once per request, with no pixels for unknown on
         textures[path] = rgba.size();
         CHECK(rgba.size() == static_cast<size_t>(width) * height * 4);
     });
-    game.command("tex DeusExUI.Icons.BeltIconPistol");
-    game.command("tex DeusExUI.Icons.NoSuchIcon");
+    game.command("icon DeusExUI.Icons.BeltIconPistol");
+    // A slow frame must not lose the request: the panel asks only once.
+    game.now += 5;
+    game.command("image DeusExUI.Icons.NoSuchIcon");
     game.run(3);
     CHECK(textures["DeusExUI.Icons.BeltIconPistol"] > 0);
     REQUIRE(textures.count("DeusExUI.Icons.NoSuchIcon") == 1);

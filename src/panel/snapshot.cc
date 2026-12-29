@@ -271,6 +271,7 @@ namespace panel::snapshot {
             json.beginObject();
             json.field("id", item->handle);
             json.field("name", script::string(item, "ItemName"));
+            json.field("shortName", script::string(item, "beltDescription"));
             json.field("x", x).field("y", y);
             json.field("width", script::integer(item, "invSlotsX"));
             json.field("height", script::integer(item, "invSlotsY"));
@@ -438,6 +439,20 @@ namespace panel::snapshot {
         dx::UObject* subject = nullptr;
         if ((subject = lookup::item(player, handle)) != nullptr) {
             describe(json, subject);
+            if (subject->isA(dx::Name("WeaponMod"))) {
+                json.key("fits").beginArray();
+                lookup::walk(script::object(player, "Inventory"), "Inventory", [&json, subject](dx::UObject* weapon) {
+                    dx::vm::Call allowed(subject, "CanUpgradeWeapon");
+                    if (weapon->isA(dx::Name("DeusExWeapon")) && allowed.valid() && script::result<uint32_t>(allowed.obj(weapon)) != 0) {
+                        json.beginObject();
+                        json.field("id", weapon->handle);
+                        json.field("name", script::string(weapon, "ItemName"));
+                        json.endObject();
+                    }
+                    return false;
+                });
+                json.endArray();
+            }
         } else if ((subject = lookup::augmentation(player, handle)) != nullptr) {
             describe(json, subject);
         } else if ((subject = lookup::skill(player, handle)) != nullptr) {

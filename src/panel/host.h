@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace dx {
@@ -58,7 +59,16 @@ namespace panel {
         void beginMapChange();
         uint32_t epoch() const { return currentEpoch; }
 
+        /** What the panel has cost the game thread since the last call. */
+        struct Cost {
+            int frames = 0;
+            double totalMs = 0;
+            double worstMs = 0;
+        };
+        Cost takeCost() { return std::exchange(cost, {}); }
+
     private:
+        void update(dx::UObject* pawn, double now);
         void runCommands(dx::UObject* player, double now);
         // Requests that only read. They work while actions are refused.
         bool answer(dx::UObject* player, const Command& command);
@@ -67,12 +77,18 @@ namespace panel {
 
         Sink sink;
         TextureSink textureSink;
-        std::deque<std::string> wantedTextures;
+        struct WantedTexture {
+            std::string path;
+            /** Icons are drawn over the panel, so palette entry 0 is see-through, like the original's masked style. */
+            bool icon = false;
+        };
+        std::deque<WantedTexture> wantedTextures;
         CommandQueue commands;
         std::atomic<Tab> visibleTab { Tab::Hidden };
         // Set when a panel appears, so that it gets every section even if nothing changed.
         std::atomic<bool> resend { false };
         uint32_t currentEpoch = 1;
+        Cost cost;
         double nextHud = 0;
         double nextTab = 0;
         std::unordered_map<std::string, std::string> sent;

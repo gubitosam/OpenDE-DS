@@ -10,10 +10,12 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <map>
 #include <vector>
 
 #ifdef __ANDROID__
+#include <android/log.h>
 #include <jni.h>
 #endif
 
@@ -28,6 +30,12 @@ namespace panel {
         {
             static std::map<std::string, std::string> sections;
             return sections;
+        }
+
+        std::string& saveFolder()
+        {
+            static std::string folder;
+            return folder;
         }
 
 #ifdef __ANDROID__
@@ -137,17 +145,35 @@ namespace panel {
 #ifndef __ANDROID__
             host().setSink([](std::string_view section, const std::string& json) {
                 lastSections()[std::string(section)] = json;
+                if (!saveFolder().empty()) {
+                    std::ofstream(saveFolder() + "/" + std::string(section) + ".txt", std::ios::binary) << json;
+                }
             });
             host().setTextureSink([](const std::string& path, uint32_t width, uint32_t height, const std::vector<uint8_t>& rgba) {
                 std::printf("panel texture %s %ux%u %zu bytes\n", path.c_str(), width, height, rgba.size());
+                if (!saveFolder().empty()) {
+                    std::string name = saveFolder() + "/" + path + "." + std::to_string(width) + "x" + std::to_string(height) + ".rgba";
+                    std::ofstream(name, std::ios::binary).write(static_cast<const char*>(static_cast<const void*>(rgba.data())), static_cast<std::streamsize>(rgba.size()));
+                }
             });
 #endif
             host().showTab(static_cast<Tab>(std::atoi(line.substr(verb.size()).c_str())));
         } else if (verb == "give") {
             std::string className = line.substr(std::min(line.size(), verb.size() + 1));
             std::printf("panel give %s: %s\n", className.c_str(), debugGive(player, className) ? "ok" : "failed");
+        } else if (verb == "save") {
+            saveFolder() = line.substr(std::min(line.size(), verb.size() + 1));
         } else if (verb == "hide") {
             host().showTab(Tab::Hidden);
+        } else if (verb == "cost") {
+            Host::Cost cost = host().takeCost();
+            double average = cost.frames > 0 ? cost.totalMs / cost.frames : 0;
+            char text[128] = {};
+            std::snprintf(text, sizeof text, "OpenDE_Panel: cost frames=%d average=%.3f ms worst=%.3f ms", cost.frames, average, cost.worstMs);
+            std::printf("%s\n", text);
+#ifdef __ANDROID__
+            __android_log_write(ANDROID_LOG_INFO, "OpenDE_Panel", text);
+#endif
         } else if (verb == "dump") {
             for (const auto& [section, json] : lastSections()) {
                 std::printf("panel %s %s\n", section.c_str(), json.c_str());
@@ -166,7 +192,7 @@ Java_com_opende_deusex_panel_PanelBridge_nativeShowTab(JNIEnv*, jclass, jint tab
     panel::host().showTab(static_cast<panel::Tab>(tab));
 }
 
-extern "C" JNIEXPORT void JNICALL
+extern "C" JNIEXPORT jboolean JNICALL
 Java_com_opende_deusex_panel_PanelBridge_nativeCommand(JNIEnv* env, jclass, jbyteArray line)
 {
     jsize size = line ? env->GetArrayLength(line) : 0;
@@ -174,6 +200,6 @@ Java_com_opende_deusex_panel_PanelBridge_nativeCommand(JNIEnv* env, jclass, jbyt
     if (size > 0) {
         env->GetByteArrayRegion(line, 0, size, static_cast<jbyte*>(static_cast<void*>(text.data())));
     }
-    panel::host().send(text, panel::seconds());
+    return panel::host().send(text, panel::seconds()) ? JNI_TRUE : JNI_FALSE;
 }
 #endif

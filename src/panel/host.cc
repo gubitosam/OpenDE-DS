@@ -6,6 +6,8 @@
 #include "panel/player_state.h"
 #include "panel/snapshot.h"
 
+#include <algorithm>
+#include <chrono>
 #include <exception>
 
 namespace panel {
@@ -39,6 +41,16 @@ namespace panel {
         if (visibleTab == Tab::Hidden) {
             return;
         }
+        auto start = std::chrono::steady_clock::now();
+        update(pawn, now);
+        double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+        cost.frames++;
+        cost.totalMs += ms;
+        cost.worstMs = std::max(cost.worstMs, ms);
+    }
+
+    void Host::update(dx::UObject* pawn, double now)
+    {
         if (resend.exchange(false)) {
             sent.clear();
             nextHud = 0;
@@ -72,8 +84,8 @@ namespace panel {
             }
             return true;
         }
-        if (command.verb == "tex") {
-            wantedTextures.push_back(command.text);
+        if (command.verb == "icon" || command.verb == "image") {
+            wantedTextures.push_back({ command.text, command.verb == "icon" });
             return true;
         }
         return false;
@@ -82,7 +94,7 @@ namespace panel {
     void Host::sendTextures()
     {
         for (int i = 0; i < TexturesPerFrame && !wantedTextures.empty(); i++) {
-            std::string path = std::move(wantedTextures.front());
+            auto [path, icon] = std::move(wantedTextures.front());
             wantedTextures.pop_front();
             uint32_t width = 0;
             uint32_t height = 0;
@@ -91,6 +103,14 @@ namespace panel {
             if (texture && texture->decodable()) {
                 try {
                     pixels = texture->rgba(0);
+                    const auto& indices = texture->mips[0].data;
+                    if (icon && texture->palette() && indices.size() * 4 == pixels.size()) {
+                        for (size_t p = 0; p < indices.size(); p++) {
+                            if (indices[p] == 0) {
+                                pixels[p * 4 + 3] = 0;
+                            }
+                        }
+                    }
                     width = texture->mips[0].width;
                     height = texture->mips[0].height;
                 } catch (const std::exception&) {
@@ -107,10 +127,11 @@ namespace panel {
     void Host::runCommands(dx::UObject* player, double now)
     {
         for (const Command& command : commands.drain()) {
-            if (command.epoch != currentEpoch || now - command.time > MaxCommandAge) {
+            if (command.epoch != currentEpoch) {
                 continue;
             }
-            if (answer(player, command)) {
+            // Questions are answered however slow the frame was. Only an action can come too late.
+            if (answer(player, command) || now - command.time > MaxCommandAge) {
                 continue;
             }
             // Checked for each command, because the one before may have opened a menu.
