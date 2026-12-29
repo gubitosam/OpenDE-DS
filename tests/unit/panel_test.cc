@@ -329,6 +329,75 @@ TEST_CASE("panel equips, holsters, uses and drops inventory items", "[data][pane
     CHECK(panel::lookup::itemOfClass(game.player, "NanoKeyRing") == keyRing);
 }
 
+TEST_CASE("panel moves items in the grid only where they fit", "[data][panel]")
+{
+    Playground game;
+    game.host.showTab(panel::Tab::Inventory);
+    dx::UObject* rifle = game.carried("WeaponAssaultGun");
+    dx::UObject* pistol = game.carried("WeaponPistol");
+    int32_t width = panel::script::integer(rifle, "invSlotsX");
+    int32_t height = panel::script::integer(rifle, "invSlotsY");
+    REQUIRE(width * height > 1);
+    REQUIRE(panel::script::integer(game.player, "maxInvCols") == 5);
+    REQUIRE(panel::script::integer(game.player, "maxInvRows") == 6);
+
+    auto at = [](dx::UObject* item, int32_t column, int32_t row) {
+        return panel::script::integer(item, "invPosX") == column && panel::script::integer(item, "invPosY") == row;
+    };
+    // Every cell taken in the game's own table belongs to exactly one item.
+    auto tableIsRight = [&game] {
+        std::vector<int> cells(30, 0);
+        panel::lookup::walk(panel::script::object(game.player, "Inventory"), "Inventory", [&cells](dx::UObject* item) {
+            int32_t left = panel::script::integer(item, "invPosX");
+            int32_t top = panel::script::integer(item, "invPosY");
+            for (int32_t y = 0; left >= 0 && top >= 0 && y < panel::script::integer(item, "invSlotsY"); y++) {
+                for (int32_t x = 0; x < panel::script::integer(item, "invSlotsX"); x++) {
+                    cells.at(static_cast<size_t>((top + y) * 5 + left + x))++;
+                }
+            }
+            return false;
+        });
+        for (int32_t i = 0; i < 30; i++) {
+            if (panel::script::byte(game.player, "invSlots", i) != cells[static_cast<size_t>(i)]) {
+                return false;
+            }
+        }
+        return true;
+    };
+    REQUIRE(tableIsRight());
+
+    // Into the lower right corner, then one cell up, over cells of its own.
+    int32_t right = 5 - width;
+    int32_t bottom = 6 - height;
+    game.act("move", rifle, " " + std::to_string(right) + " " + std::to_string(bottom));
+    CHECK(at(rifle, right, bottom));
+    CHECK(tableIsRight());
+    game.act("move", rifle, " " + std::to_string(right) + " " + std::to_string(bottom - 1));
+    CHECK(at(rifle, right, bottom - 1));
+    CHECK(tableIsRight());
+    game.run(10);
+    CHECK(game.shows("inventory", "\"x\":" + std::to_string(right) + ",\"y\":" + std::to_string(bottom - 1)));
+
+    // Over the pistol, over each edge, and outside the grid.
+    int32_t pistolX = panel::script::integer(pistol, "invPosX");
+    int32_t pistolY = panel::script::integer(pistol, "invPosY");
+    for (const std::string& place : { " " + std::to_string(pistolX) + " " + std::to_string(pistolY), " " + std::to_string(right + 1) + " 0",
+             " 0 " + std::to_string(bottom + 1), std::string(" -1 0"), std::string(" 0 -1"), std::string(" 5 0"), std::string(" 0 99999999999"), std::string(" 1") }) {
+        INFO(place);
+        game.act("move", rifle, place);
+        CHECK(at(rifle, right, bottom - 1));
+        CHECK(at(pistol, pistolX, pistolY));
+        CHECK(tableIsRight());
+    }
+
+    // An item without a place in the grid does not get one.
+    dx::UObject* ammo = panel::script::actor(pistol, "AmmoType");
+    REQUIRE(ammo != nullptr);
+    game.act("move", ammo, " 0 5");
+    CHECK(panel::script::integer(ammo, "invPosX") == -1);
+    CHECK(tableIsRight());
+}
+
 TEST_CASE("panel assigns belt slots but never the key ring's", "[data][panel]")
 {
     Playground game;
