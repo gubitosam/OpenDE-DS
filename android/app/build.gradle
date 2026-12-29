@@ -30,10 +30,15 @@ android {
                 if (project.hasProperty('opendePgoUse') && project.property('opendePgoUse').toString().trim()) {
                     cmakeArgs.add("-DOPENDE_PGO_USE=" + project.property('opendePgoUse').toString().trim())
                 }
+                if (project.hasProperty('opendeAbi')) {
+                    // char is signed outside arm64, which the warnings object to.
+                    cmakeArgs.add("-DWARNINGS_AS_ERRORS=OFF")
+                }
                 arguments(*cmakeArgs)
                 cppFlags "-O3 -DNDEBUG -ffast-math -flto=thin"
                 cFlags "-O3 -DNDEBUG -ffast-math -flto=thin"
-                abiFilters 'arm64-v8a'
+                // -PopendeAbi=x86_64 builds for an emulator.
+                abiFilters((project.findProperty('opendeAbi') ?: 'arm64-v8a').toString())
             }
         }
     }
