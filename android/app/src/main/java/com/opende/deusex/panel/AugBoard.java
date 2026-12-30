@@ -31,6 +31,7 @@ final class AugBoard extends View {
     /** The part of the screen's pictures that is used, with room for the line of light around it. */
     private static final int WIDTH = 332;
     private static final int HEIGHT = 432;
+    private static final float MOST_WIDTH = 0.61f;
     private static final int LIGHT_X = 25;
     private static final int LIGHT_Y = 5;
     private static final int BODY_X = 72;
@@ -102,6 +103,14 @@ final class AugBoard extends View {
             places.add(new int[] {PLACES[location][0] + slot * STEP_X[location], PLACES[location][1] + slot * STEP_Y[location], location});
         }
         invalidate();
+    }
+
+    /** As wide as its full height asks for, but the names beside it need room too. */
+    @Override
+    protected void onMeasure(int widthSpec, int heightSpec) {
+        int height = MeasureSpec.getSize(heightSpec);
+        int width = Math.min(Math.round((float) height * WIDTH / HEIGHT), Math.round(MeasureSpec.getSize(widthSpec) * MOST_WIDTH));
+        setMeasuredDimension(width, height);
     }
 
     private float scale() {

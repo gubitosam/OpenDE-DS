@@ -28,7 +28,7 @@ final class AugsTab extends LinearLayout implements Tab, AugBoard.Actions {
         super(context);
         this.sheet = sheet;
         board = new AugBoard(context, this);
-        addView(board, new LayoutParams(Ui.px(694), LayoutParams.MATCH_PARENT));
+        addView(board, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT));
 
         LinearLayout side = new LinearLayout(context);
         side.setOrientation(VERTICAL);
